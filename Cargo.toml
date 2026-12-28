@@ -2,16 +2,27 @@
 name = "tauri-plugin-tauros2"
 version = "0.1.0"
 authors = [ "LegitYew0108" ]
-description = ""
+description = "Multi-transport ROS 2 communication plugin for Tauri v2"
 edition = "2024"
 rust-version = "1.92"
 exclude = ["/examples", "/dist-js", "/guest-js", "/node_modules"]
 links = "tauri-plugin-tauros2"
 
+[features]
+default = ["zenoh"]
+zenoh = []
+websocket = []
+
 [dependencies]
 tauri = { version = "2.13.1" }
-serde = "1.0"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
 thiserror = "2"
+tokio = { version = "1", features = ["sync", "time"] }
+async-trait = "0.1"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 
 [build-dependencies]
 tauri-plugin = { version = "2.8.1", features = ["build"] }
