@@ -30,6 +30,10 @@ importers:
 
 packages:
 
+  '@foxglove/cdr@3.5.1':
+    resolution: {integrity: sha512-Fubm04/xC1SkeNaviwUhbFk8nAiiNvIqlmP5MW7r6IVGFa35rsA0E3/Rg/pGdE77ZXf4XNwShZcQoEmje62ddQ==}
+    engines: {node: '>= 14'}
+
   '@jridgewell/gen-mapping@0.3.13':
     resolution: {integrity: sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA==}
 
@@ -478,6 +482,8 @@ packages:
 
 snapshots:
 
+  '@foxglove/cdr@3.5.1': {}
+
   '@jridgewell/gen-mapping@0.3.13':
     dependencies:
       '@jridgewell/sourcemap-codec': 1.6.0
@@ -757,6 +763,7 @@ snapshots:
 
   tauri-plugin-tauros2-api@file:../..:
     dependencies:
+      '@foxglove/cdr': 3.5.1
       '@tauri-apps/api': 2.13.0
 
   tinyglobby@0.2.17:
