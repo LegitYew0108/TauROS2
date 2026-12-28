@@ -12,8 +12,6 @@
 
 ## フォルダ構成
 
-※ 現在はリポジトリ初期化直後のため、以下は設計時点の Tauri v2 プラグイン構成（予定含む）です。実装の進展に合わせて随時更新してください。
-
 ```text
 TauROS2/
 ├── AGENTS.md
@@ -22,63 +20,47 @@ TauROS2/
 ├── .gitignore
 ├── Cargo.toml
 ├── build.rs
+├── package.json
+├── pnpm-lock.yaml
+├── rollup.config.js
+├── tsconfig.json
 ├── permissions/
+│   └── default.toml
 ├── src/
 │   ├── lib.rs
-│   ├── config.rs
-│   ├── payload.rs
-│   ├── session.rs
+│   ├── desktop.rs
+│   ├── mobile.rs
 │   ├── commands.rs
-│   ├── typed.rs
-│   └── transport/
-│       ├── mod.rs
-│       ├── rmw_zenoh.rs
-│       ├── ros2dds_bridge.rs
-│       └── rosbridge_ws.rs
+│   ├── models.rs
+│   └── error.rs
 ├── guest-js/
-│   ├── package.json
-│   └── src/
-│       ├── schema/
-│       ├── rihs01.ts
-│       ├── codec/
-│       │   ├── cdr.ts
-│       │   └── json.ts
-│       ├── std/
-│       ├── client.ts
-│       └── react/
+│   └── index.ts
 └── examples/
     └── tauri-app/
+        ├── package.json
+        ├── vite.config.js
+        ├── src/
+        └── src-tauri/
 ```
 
 ### 重要なファイル・フォルダの説明
 
-- `Cargo.toml` / `build.rs` / `permissions/`
-  - Tauri v2 プラグイン（Rust クレート）のパッケージ定義、ビルドスクリプト、およびフロントエンドから呼び出せる IPC コマンドの権限（Capability / Permission）定義。
+- `Cargo.toml` / `build.rs`
+  - Tauri v2 プラグイン（クレート名: `tauri-plugin-tauros2`）のパッケージ定義およびビルドスクリプト（`tauri-plugin` によるパーミッションスキーマ自動生成）。
+- `permissions/`
+  - フロントエンドから呼び出せる Tauri IPC コマンドの権限（Permission / Capability）定義。`default.toml` に既定の許可セットを記述する。
 - `src/lib.rs`
-  - プラグインのエントリポイント（`Plugin::Builder` 登録）と、Rust 側から直接プラグイン機能を利用するための `AppHandleExt` 公開 API。
-- `src/config.rs` / `src/payload.rs`
-  - トランスポート切替設定（`TransportConfig`）、トピック／QoS 仕様（`TopicSpec`）、ワイヤ形式（`WireFormat::{Cdr, Json}`）と共通ペイロード型（`RosPayload`）。
-- `src/session.rs`
-  - セッション管理（`SessionManager`）と登録済みエンティティ管理（`EntityRegistry`）。設定・トランスポート切替時の無停止差し替えと自動再アタッチを担う。
+  - プラグインのエントリポイント（`init()` による `Plugin::Builder` 登録）と、Rust 側から `app.tauros2()` 経由でプラグイン機能へアクセスするための `Tauros2Ext` トレイト定義。
+- `src/desktop.rs` / `src/mobile.rs`
+  - プラットフォーム別のプラグイン状態管理・初期化処理（`Tauros2<R>` 構造体）。
 - `src/commands.rs`
-  - フロントエンド向け Tauri IPC コマンドと、`tauri::ipc::Channel` によるバイナリストリーミング・レート制御窓口。
-- `src/typed.rs`
-  - Tauri アプリの Rust 側コードから型安全（`serde`）に Pub/Sub/Service を扱うためのラッパー。
-- `src/transport/`
-  - 通信方式を抽象化する `RosTransport` トレイト（`mod.rs`）と各バックエンド実装：
-    - `rmw_zenoh.rs`: `rmw_zenoh_cpp` 互換（ROS 2 Humble の `TypeHashNotSupported` および Iron/Jazzy 以降の `RIHS01` 対応）
-    - `ros2dds_bridge.rs`: Eclipse `zenoh-bridge-ros2dds` 互換
-    - `rosbridge_ws.rs`: Rust 側 WebSocket 転送（`rosbridge_suite` 向け将来拡張枠）
-- `guest-js/`
-  - フロントエンド向け npm パッケージ（TypeScript SDK）。
-    - `src/schema/`: Zod ライクなメッセージ／サービス／アクション Schema DSL と型推論（`Infer<T>`）
-    - `src/rihs01.ts`: REP-2016 `TypeDescription` 生成と `RIHS01` SHA-256 ハッシュ計算
-    - `src/codec/`: `WireFormat` に応じたエンコーダ／デコーダ（`cdr.ts`: XCDR1、`json.ts`: rosbridge JSON）
-    - `src/std/`: `std_msgs`, `geometry_msgs`, `sensor_msgs` 等の標準メッセージ定義
-    - `src/client.ts`: フレームワーク非依存のコア通信クライアント
-    - `src/react/`: React 向けの薄いオプショナル Hooks 層
+  - フロントエンド（`guest-js`）から `invoke` される Tauri IPC コマンド定義。
+- `src/models.rs` / `src/error.rs`
+  - IPC リクエスト／レスポンス用のデータ型定義とプラグイン共通の `Error` / `Result` 型。
+- `guest-js/` / `package.json` / `rollup.config.js` / `tsconfig.json`
+  - フロントエンド向け TypeScript SDK（パッケージ名: `tauri-plugin-tauros2-api`）。`guest-js/index.ts` がエントリポイントで、`pnpm build`（Rollup）により `dist-js/` へ ESM/CJS/型定義（`.d.ts`）を出力する。
 - `examples/tauri-app/`
-  - プラグインの疎通確認・結合テストに使うサンプル Tauri アプリ。
+  - プラグインを組み込んで動作確認・結合検証を行うためのサンプル Tauri アプリ（Svelte + Vite + `src-tauri`）。
 
 ---
 
