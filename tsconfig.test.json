@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.json",
+  "include": ["guest-js/**/*.ts"],
+  "exclude": ["dist-js", "node_modules"]
+}
