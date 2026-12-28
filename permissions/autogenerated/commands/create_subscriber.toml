@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-create-subscriber"
+description = "Enables the create_subscriber command without any pre-configured scope."
+commands.allow = ["create_subscriber"]
+
+[[permission]]
+identifier = "deny-create-subscriber"
+description = "Denies the create_subscriber command without any pre-configured scope."
+commands.deny = ["create_subscriber"]

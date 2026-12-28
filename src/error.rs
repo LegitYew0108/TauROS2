@@ -1,11 +1,21 @@
 use serde::{ser::Serializer, Serialize};
 
+use crate::transport::TransportError;
+
 pub type Result<T> = std::result::Result<T, Error>;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
   #[error(transparent)]
   Io(#[from] std::io::Error),
+  #[error(transparent)]
+  Transport(#[from] TransportError),
+  #[error("invalid IPC payload: {0}")]
+  InvalidPayload(String),
+  #[error("entity not found: {0}")]
+  EntityNotFound(u64),
+  #[error("not connected to any ROS 2 transport")]
+  NotConnected,
   #[cfg(mobile)]
   #[error(transparent)]
   PluginInvoke(#[from] tauri::plugin::mobile::PluginInvokeError),

@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-publish-bytes"
+description = "Enables the publish_bytes command without any pre-configured scope."
+commands.allow = ["publish_bytes"]
+
+[[permission]]
+identifier = "deny-publish-bytes"
+description = "Denies the publish_bytes command without any pre-configured scope."
+commands.deny = ["publish_bytes"]

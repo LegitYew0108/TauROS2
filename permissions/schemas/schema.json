@@ -295,6 +295,78 @@
       "type": "string",
       "oneOf": [
         {
+          "description": "Enables the connect command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-connect",
+          "markdownDescription": "Enables the connect command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the connect command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-connect",
+          "markdownDescription": "Denies the connect command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the create_publisher command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-create-publisher",
+          "markdownDescription": "Enables the create_publisher command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the create_publisher command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-create-publisher",
+          "markdownDescription": "Denies the create_publisher command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the create_subscriber command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-create-subscriber",
+          "markdownDescription": "Enables the create_subscriber command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the create_subscriber command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-create-subscriber",
+          "markdownDescription": "Denies the create_subscriber command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the destroy_publisher command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-destroy-publisher",
+          "markdownDescription": "Enables the destroy_publisher command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the destroy_publisher command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-destroy-publisher",
+          "markdownDescription": "Denies the destroy_publisher command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the destroy_subscriber command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-destroy-subscriber",
+          "markdownDescription": "Enables the destroy_subscriber command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the destroy_subscriber command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-destroy-subscriber",
+          "markdownDescription": "Denies the destroy_subscriber command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the disconnect command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-disconnect",
+          "markdownDescription": "Enables the disconnect command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the disconnect command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-disconnect",
+          "markdownDescription": "Denies the disconnect command without any pre-configured scope."
+        },
+        {
           "description": "Enables the ping command without any pre-configured scope.",
           "type": "string",
           "const": "allow-ping",
@@ -307,10 +379,34 @@
           "markdownDescription": "Denies the ping command without any pre-configured scope."
         },
         {
-          "description": "Default permissions for the plugin\n#### This default permission set includes:\n\n- `allow-ping`",
+          "description": "Enables the publish_bytes command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-publish-bytes",
+          "markdownDescription": "Enables the publish_bytes command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the publish_bytes command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-publish-bytes",
+          "markdownDescription": "Denies the publish_bytes command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the status command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-status",
+          "markdownDescription": "Enables the status command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the status command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-status",
+          "markdownDescription": "Denies the status command without any pre-configured scope."
+        },
+        {
+          "description": "Default permissions for the TauROS2 plugin\n#### This default permission set includes:\n\n- `allow-ping`\n- `allow-connect`\n- `allow-disconnect`\n- `allow-status`\n- `allow-create-publisher`\n- `allow-publish-bytes`\n- `allow-destroy-publisher`\n- `allow-create-subscriber`\n- `allow-destroy-subscriber`",
           "type": "string",
           "const": "default",
-          "markdownDescription": "Default permissions for the plugin\n#### This default permission set includes:\n\n- `allow-ping`"
+          "markdownDescription": "Default permissions for the TauROS2 plugin\n#### This default permission set includes:\n\n- `allow-ping`\n- `allow-connect`\n- `allow-disconnect`\n- `allow-status`\n- `allow-create-publisher`\n- `allow-publish-bytes`\n- `allow-destroy-publisher`\n- `allow-create-subscriber`\n- `allow-destroy-subscriber`"
         }
       ]
     }
