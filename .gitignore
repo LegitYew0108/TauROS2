@@ -7,12 +7,14 @@ Cargo.lock
 # Node / pnpm / Vite / TypeScript
 node_modules/
 dist/
+dist-js/
 dist-ssr/
 *.local
 *.tsbuildinfo
 .pnpm-store/
 
 # Tauri
+/.tauri
 src-tauri/gen/schemas/
 
 # Test / Coverage
