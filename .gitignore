@@ -1,0 +1,34 @@
+# Rust / Cargo
+/target/
+**/target/
+Cargo.lock
+**/*.rs.bk
+
+# Node / pnpm / Vite / TypeScript
+node_modules/
+dist/
+dist-ssr/
+*.local
+*.tsbuildinfo
+.pnpm-store/
+
+# Tauri
+src-tauri/gen/schemas/
+
+# Test / Coverage
+coverage/
+
+# Logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.swp
+*.swo
