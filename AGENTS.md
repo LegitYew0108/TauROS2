@@ -35,13 +35,33 @@ TauROS2/
 │   ├── desktop.rs
 │   ├── mobile.rs
 │   ├── commands.rs
+│   ├── config.rs
+│   ├── payload.rs
+│   ├── session.rs
 │   ├── models.rs
-│   └── error.rs
+│   ├── error.rs
+│   └── transport/
+│       ├── mod.rs
+│       ├── rmw_zenoh.rs
+│       └── ros2dds_bridge.rs
 ├── guest-js/
 │   ├── index.ts
-│   └── index.test.ts
+│   ├── index.test.ts
+│   ├── client.ts
+│   ├── client.test.ts
+│   ├── schema/
+│   │   ├── types.ts
+│   │   ├── primitives.ts
+│   │   └── schema.test.ts
+│   ├── codec/
+│   │   ├── cdr.ts
+│   │   ├── cdr.test.ts
+│   │   └── json.ts
+│   └── std/
+│       └── index.ts
 └── examples/
     └── tauri-app/
+        ├── README.md
         ├── package.json
         ├── vite.config.js
         ├── src/
@@ -57,15 +77,19 @@ TauROS2/
 - `src/lib.rs`
   - プラグインのエントリポイント（`init()` による `Plugin::Builder` 登録）と、Rust 側から `app.tauros2()` 経由でプラグイン機能へアクセスするための `Tauros2Ext` トレイト定義。
 - `src/desktop.rs` / `src/mobile.rs`
-  - プラットフォーム別のプラグイン状態管理・初期化処理（`Tauros2<R>` 構造体）。
+  - プラットフォーム別のプラグイン状態管理・初期化処理（`Tauros2<R>` 構造体と `SessionManager` の保持）。
+- `src/config.rs` / `src/payload.rs` / `src/session.rs`
+  - トランスポート設定・QoS・トピック仕様（`config.rs`）、CDR/JSON ワイヤフォーマット抽象とバイナリ IPC フレーミング（`payload.rs`）、再接続・トランスポート切替時に全エンティティを自動再アタッチし `throttle_ms` / `latest_only` 制御を行う `SessionManager`（`session.rs`）。
+- `src/transport/`
+  - トランスポート抽象トレイト（`RosTransport`, `RawPublisher`, `RawSubscriber` 等）と実装（`rmw_zenoh.rs`: `rmw_zenoh_cpp` 互換、`ros2dds_bridge.rs`: `zenoh-bridge-ros2dds` 互換）。
 - `src/commands.rs`
-  - フロントエンド（`guest-js`）から `invoke` される Tauri IPC コマンド定義。
+  - フロントエンド（`guest-js`）から `invoke` される Tauri IPC コマンド定義（`publish_bytes` の raw バイナリ受信・`Channel<tauri::ipc::Response>` によるバイナリ配信を含む）。
 - `src/models.rs` / `src/error.rs`
   - IPC リクエスト／レスポンス用のデータ型定義とプラグイン共通の `Error` / `Result` 型。
 - `guest-js/` / `package.json` / `rollup.config.js` / `tsconfig.json` / `tsconfig.test.json` / `vitest.config.ts`
-  - フロントエンド向け TypeScript SDK（パッケージ名: `tauri-plugin-tauros2-api`）。`guest-js/index.ts` がエントリポイントで、`pnpm build`（Rollup）により `dist-js/` へ ESM/CJS/型定義（`.d.ts`）を出力する。型チェックは `pnpm typecheck`、単体テストは `pnpm test`（Vitest）で実行する。
+  - フロントエンド向け TypeScript SDK（パッケージ名: `tauri-plugin-tauros2-api`）。Schema DSL（`schema/`）、XCDR1/JSON コーデック（`codec/`）、標準メッセージ定義（`std/`）、バイナリ IPC クライアント（`client.ts`）を提供する。`pnpm build`（Rollup）により `dist-js/` へ ESM/CJS/型定義（`.d.ts`）を出力し、型チェックは `pnpm typecheck`、単体テストは `pnpm test`（Vitest）で実行する。
 - `examples/tauri-app/`
-  - プラグインを組み込んで動作確認・結合検証を行うためのサンプル Tauri アプリ（Svelte + Vite + `src-tauri`）。
+  - `rmw_zenoh_cpp` / `zenoh-bridge-ros2dds` の切り替え、peer ローカルループバックおよびクライアント接続、標準・カスタムメッセージの Pub/Sub を試せるサンプル Tauri アプリ（Svelte 5 + Vite + `src-tauri`）。
 
 ---
 
