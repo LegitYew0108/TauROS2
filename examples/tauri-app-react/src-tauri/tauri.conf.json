@@ -1,7 +1,7 @@
 {
-  "productName": "tauri-app",
+  "productName": "tauri-app-react",
   "version": "0.1.0",
-  "identifier": "com.tauri.dev",
+  "identifier": "com.tauri.dev.react",
   "build": {
     "beforeDevCommand": "pnpm dev",
     "beforeBuildCommand": "pnpm build",
@@ -18,7 +18,7 @@
         "fullscreen": false,
         "height": 780,
         "resizable": true,
-        "title": "TauROS2 Pub/Sub Example",
+        "title": "TauROS2 Pub/Sub Example (React)",
         "width": 1080
       }
     ]

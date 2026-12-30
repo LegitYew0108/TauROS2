@@ -317,7 +317,7 @@
 <main class="page">
   <header class="header">
     <div>
-      <h1>TauROS2 Pub/Sub Example</h1>
+      <h1>TauROS2 Pub/Sub Example (Svelte)</h1>
       <p class="subtitle">
         Tauri v2 + Zenoh (<code>rmw_zenoh_cpp</code> / <code>zenoh-bridge-ros2dds</code>) + TypeScript Schema DSL
       </p>
