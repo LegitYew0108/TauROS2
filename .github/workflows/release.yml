@@ -1,4 +1,4 @@
-name: Release (npm & crates.io)
+name: Release (npm, crates.io & GitHub Release)
 
 on:
   push:
@@ -226,3 +226,46 @@ jobs:
           fi
 
           cargo publish --all-features
+
+  github-release:
+    name: Create GitHub Release
+    needs: [validate, publish-npm, publish-crates]
+    if: needs.validate.outputs.dry_run != 'true' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.validate.outputs.version }}
+          NPM_TAG: ${{ needs.validate.outputs.npm_tag }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+
+          TAG="v${VERSION}"
+          if gh release view "${TAG}" --repo "${REPO}" >/dev/null 2>&1; then
+            echo "GitHub Release ${TAG} already exists; skipping creation."
+            exit 0
+          fi
+
+          NOTES=$(cat <<EOF
+          ## Packages
+          - **npm**: [\`tauri-plugin-tauros2-api@${VERSION}\`](https://www.npmjs.com/package/tauri-plugin-tauros2-api/v/${VERSION})
+          - **crates.io**: [\`tauri-plugin-tauros2 ${VERSION}\`](https://crates.io/crates/tauri-plugin-tauros2/${VERSION})
+          EOF
+          )
+
+          RELEASE_ARGS=(
+            "${TAG}"
+            --repo "${REPO}"
+            --title "${TAG}"
+            --notes "${NOTES}"
+            --generate-notes
+          )
+          if [ "${NPM_TAG}" = "next" ]; then
+            RELEASE_ARGS+=(--prerelease)
+          fi
+
+          gh release create "${RELEASE_ARGS[@]}"
