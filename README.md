@@ -10,7 +10,7 @@
 
 > English documentation is available in [README_EN.md](./README_EN.md).
 
-Tauri v2 を活用して、マルチプラットフォームで動作する ROS 2 向け GUI アプリケーションを構築するためのライブラリ（Rust プラグイン + TypeScript フロントエンド SDK）です。
+TauROS2　は、Tauri v2 を活用して、マルチプラットフォームで動作する ROS 2 向け GUI アプリケーションを構築するためのライブラリ（Rust プラグイン + TypeScript フロントエンド SDK）です。
 
 > [!WARNING]
 > **開発版に関する注意**
