@@ -24,6 +24,7 @@ exclude = [
   "/tsconfig.json",
   "/tsconfig.test.json",
   "/vitest.config.ts",
+  "/biome.json",
   "/AGENTS.md",
 ]
 links = "tauri-plugin-tauros2"

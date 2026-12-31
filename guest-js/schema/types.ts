@@ -76,11 +76,7 @@ export type FixedArrayFieldIr = {
   readonly typeId: number
 }
 
-export type FieldIr =
-  | PrimitiveFieldIr
-  | NestedFieldIr
-  | SequenceFieldIr
-  | FixedArrayFieldIr
+export type FieldIr = PrimitiveFieldIr | NestedFieldIr | SequenceFieldIr | FixedArrayFieldIr
 
 /**
  * Runtime schema metadata paired with a zero-cost compile-time TypeScript type tag.
@@ -91,7 +87,7 @@ export type FieldSchema<T> = {
   readonly _type?: T
 }
 
-export type MsgShape = Record<string, FieldSchema<any>>
+export type MsgShape = Record<string, FieldSchema<unknown>>
 
 export type InferField<F> = F extends FieldSchema<infer T> ? T : never
 
@@ -103,11 +99,7 @@ export type InferShape<S extends MsgShape> = {
  * Extract the TypeScript value type from a `MsgSchema` or `FieldSchema`.
  */
 export type Infer<M> =
-  M extends MsgSchema<infer S>
-    ? InferShape<S>
-    : M extends FieldSchema<infer T>
-      ? T
-      : never
+  M extends MsgSchema<infer S> ? InferShape<S> : M extends FieldSchema<infer T> ? T : never
 
 export type DefineMsgOptions = {
   /** Override derived DDS type name (e.g. `std_msgs::msg::dds_::String_`). */

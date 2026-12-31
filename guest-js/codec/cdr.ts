@@ -27,11 +27,7 @@ export function decodeCdrMessage<S extends MsgShape>(
   return readStruct(reader, schema.shape) as InferShape<S>
 }
 
-function writeStruct(
-  writer: CdrWriter,
-  shape: MsgShape,
-  value: Record<string, unknown>,
-): void {
+function writeStruct(writer: CdrWriter, shape: MsgShape, value: Record<string, unknown>): void {
   const entries = Object.entries(shape)
   // ROS 2 empty messages (e.g. std_msgs/msg/Empty) serialize as a single dummy uint8(0).
   if (entries.length === 0) {
@@ -60,12 +56,7 @@ function readStruct(reader: CdrReader, shape: MsgShape): Record<string, unknown>
   return result
 }
 
-function writeField(
-  writer: CdrWriter,
-  ir: FieldIr,
-  value: unknown,
-  path: string,
-): void {
+function writeField(writer: CdrWriter, ir: FieldIr, value: unknown, path: string): void {
   switch (ir.kind) {
     case 'primitive':
       writePrimitive(writer, ir.primitive, ir.stringCapacity, value, path)

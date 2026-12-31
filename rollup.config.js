@@ -11,22 +11,22 @@ export default {
   output: [
     {
       file: entryExport.import,
-      format: 'esm'
+      format: 'esm',
     },
     {
       file: entryExport.require,
-      format: 'cjs'
-    }
+      format: 'cjs',
+    },
   ],
   plugins: [
     typescript({
       declaration: true,
-      declarationDir: dirname(entryExport.import)
-    })
+      declarationDir: dirname(entryExport.import),
+    }),
   ],
   external: [
     /^@tauri-apps\/api/,
     ...Object.keys(pkg.dependencies || {}),
-    ...Object.keys(pkg.peerDependencies || {})
-  ]
+    ...Object.keys(pkg.peerDependencies || {}),
+  ],
 }

@@ -1,8 +1,8 @@
 import { decodeCdrMessage, encodeCdrMessage } from '../codec/cdr'
 import { decodeJsonMessage, encodeJsonMessage } from '../codec/json'
 import {
-  FIELD_TYPE_ID,
   type DefineMsgOptions,
+  FIELD_TYPE_ID,
   type FieldIr,
   type FieldSchema,
   type InferField,
@@ -37,8 +37,10 @@ export function rosTypeToDdsType(rosType: string): string {
   }
   const parts = rosType.split('/').filter((segment) => segment.length > 0)
   if (parts.length >= 2) {
-    const typeName = parts.pop()!
-    return `${parts.join('::')}::dds_::${typeName}_`
+    const typeName = parts.pop()
+    if (typeName !== undefined) {
+      return `${parts.join('::')}::dds_::${typeName}_`
+    }
   }
   const replaced = rosType.replace(/\//g, '::')
   return replaced.endsWith('_') ? replaced : `${replaced}_`
@@ -75,14 +77,14 @@ export const ros = {
     }
     return primitiveField<string>('bounded_string', FIELD_TYPE_ID.BOUNDED_STRING, maxLength)
   },
-  array: <F extends FieldSchema<any>>(element: F): FieldSchema<InferField<F>[]> => ({
+  array: <F extends FieldSchema<unknown>>(element: F): FieldSchema<InferField<F>[]> => ({
     ir: {
       kind: 'sequence',
       element: element.ir,
       typeId: baseTypeIdForArray(element.ir) + FIELD_TYPE_ID.UNBOUNDED_SEQUENCE_OFFSET,
     },
   }),
-  boundedArray: <F extends FieldSchema<any>>(
+  boundedArray: <F extends FieldSchema<unknown>>(
     element: F,
     maxLength: number,
   ): FieldSchema<InferField<F>[]> => {
@@ -98,7 +100,7 @@ export const ros = {
       },
     }
   },
-  fixedArray: <F extends FieldSchema<any>>(
+  fixedArray: <F extends FieldSchema<unknown>>(
     element: F,
     length: number,
   ): FieldSchema<InferField<F>[]> => {

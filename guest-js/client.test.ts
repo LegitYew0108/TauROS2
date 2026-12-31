@@ -14,12 +14,7 @@ vi.mock('@tauri-apps/api/core', () => ({
 }))
 
 import { invoke } from '@tauri-apps/api/core'
-import {
-  createClient,
-  decodeSubscribeFrame,
-  encodePublishFrame,
-  RosString,
-} from './index'
+import { createClient, decodeSubscribeFrame, encodePublishFrame, RosString } from './index'
 
 describe('Tauros2Client binary IPC', () => {
   beforeEach(() => {
@@ -65,12 +60,10 @@ describe('Tauros2Client binary IPC', () => {
     const received: Array<{ data: string }> = []
 
     vi.mocked(invoke).mockResolvedValueOnce({ id: 12 })
-    const sub = await client.createSubscriber(
-      '/chatter',
-      RosString,
-      (msg) => received.push(msg),
-      { throttleMs: 50, latestOnly: true },
-    )
+    const sub = await client.createSubscriber('/chatter', RosString, (msg) => received.push(msg), {
+      throttleMs: 50,
+      latestOnly: true,
+    })
     expect(sub.id).toBe(12)
     expect(createdChannels).toHaveLength(1)
 
