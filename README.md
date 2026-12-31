@@ -1,6 +1,12 @@
-# TauROS2
+<p align="center">
+  <img src="./assets/logo.svg" width="180" alt="TauROS2 Logo" />
+</p>
 
-**日本語** | [English](./README_EN.md)
+<h1 align="center">TauROS2</h1>
+
+<p align="center">
+  <strong>日本語</strong> | <a href="./README_EN.md">English</a>
+</p>
 
 > English documentation is available in [README_EN.md](./README_EN.md).
 
@@ -231,6 +237,8 @@ pnpm build
 TauROS2/
 ├── README.md                     # 日本語版 README（本ファイル）
 ├── README_EN.md                  # 英語版 README
+├── assets/
+│   └── logo.svg                  # TauROS2 プロジェクトロゴ
 ├── docs/
 │   ├── ARCHITECTURE.md           # アーキテクチャ・内部の仕組み詳細（日本語）
 │   └── ARCHITECTURE_EN.md        # アーキテクチャ・内部の仕組み詳細（英語）

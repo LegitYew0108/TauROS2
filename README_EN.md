@@ -1,6 +1,12 @@
-# TauROS2
+<p align="center">
+  <img src="./assets/logo.svg" width="180" alt="TauROS2 Logo" />
+</p>
 
-[日本語](./README.md) | **English**
+<h1 align="center">TauROS2</h1>
+
+<p align="center">
+  <a href="./README.md">日本語</a> | <strong>English</strong>
+</p>
 
 > 日本語版のドキュメントは [README.md](./README.md) をご覧ください。
 
@@ -231,6 +237,8 @@ Current implementation status for ROS 2 features and core infrastructure (✅: I
 TauROS2/
 ├── README.md                     # Japanese README
 ├── README_EN.md                  # English README (this file)
+├── assets/
+│   └── logo.svg                  # TauROS2 project logo
 ├── docs/
 │   ├── ARCHITECTURE.md           # Detailed architecture & internals (Japanese)
 │   └── ARCHITECTURE_EN.md        # Detailed architecture & internals (English)
