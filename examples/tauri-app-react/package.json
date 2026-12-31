@@ -1,5 +1,5 @@
 {
-  "name": "tauri-app",
+  "name": "tauri-app-react",
   "private": true,
   "version": "0.1.0",
   "type": "module",
@@ -7,16 +7,21 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
     "tauri": "tauri"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.0.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "tauri-plugin-tauros2-api": "file:../../"
   },
   "devDependencies": {
-    "@sveltejs/vite-plugin-svelte": "^7.0.0",
-    "svelte": "^5.0.0",
-    "vite": "^8.0.0",
-    "@tauri-apps/cli": "^2.0.0"
+    "@tauri-apps/cli": "^2.0.0",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^6.4.0",
+    "typescript": "^6.0.3",
+    "vite": "^8.0.0"
   }
 }

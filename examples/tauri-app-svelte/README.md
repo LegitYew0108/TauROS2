@@ -1,4 +1,4 @@
-# TauROS2 Pub/Sub Example (`examples/tauri-app`)
+# TauROS2 Pub/Sub Example (Svelte) (`examples/tauri-app-svelte`)
 
 `tauri-plugin-tauros2` と `tauri-plugin-tauros2-api` を使って、フロントエンドのみ（TypeScript / JS）で ROS 2 トピックの **Publish / Subscribe** を試せるシンプルな Tauri v2 サンプルアプリです。
 
@@ -26,7 +26,7 @@ pnpm install
 pnpm build
 
 # 2. サンプルアプリの依存を入れて Tauri アプリを起動
-cd examples/tauri-app
+cd examples/tauri-app-svelte
 pnpm install
 pnpm tauri dev
 ```
