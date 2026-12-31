@@ -5,12 +5,18 @@
 <h1 align="center">TauROS2</h1>
 
 <p align="center">
+  <a href="https://crates.io/crates/tauri-plugin-tauros2"><img src="https://img.shields.io/crates/v/tauri-plugin-tauros2.svg" alt="crates.io" /></a>
+  <a href="https://www.npmjs.com/package/tauri-plugin-tauros2-api"><img src="https://img.shields.io/npm/v/tauri-plugin-tauros2-api.svg" alt="npm" /></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT License" /></a>
+</p>
+
+<p align="center">
   <strong>日本語</strong> | <a href="./README_EN.md">English</a>
 </p>
 
 > English documentation is available in [README_EN.md](./README_EN.md).
 
-TauROS2　は、Tauri v2 を活用して、マルチプラットフォームで動作する ROS 2 向け GUI アプリケーションを構築するためのライブラリ（Rust プラグイン + TypeScript フロントエンド SDK）です。
+TauROS2 は、Tauri v2 を活用して、マルチプラットフォームで動作する ROS 2 向け GUI アプリケーションを構築するためのライブラリ（Rust プラグイン + TypeScript フロントエンド SDK）です。
 
 > [!WARNING]
 > **開発版に関する注意**
@@ -32,37 +38,33 @@ TauROS2 は、Tauri v2 をベースに **軽量かつマルチプラットフォ
 
 ---
 
-## 使い方（セットアップ・使用手順)
+## 使い方（セットアップ・使用手順）
 
-現在 TauROS2 は crates.io および npm へ **まだリリースされていません**。そのため、現状は本リポジトリを `git clone` し、ローカルパス参照で利用する形になります。
+TauROS2 は **crates.io**（Rust プラグイン: [`tauri-plugin-tauros2`](https://crates.io/crates/tauri-plugin-tauros2)）と **npm**（TypeScript SDK: [`tauri-plugin-tauros2-api`](https://www.npmjs.com/package/tauri-plugin-tauros2-api)）で公開されています。Tauri v2 アプリの Rust 側とフロントエンド側にそれぞれ導入して利用します（両パッケージのバージョンを揃えることを推奨します）。
 
 ### 前提環境
 
 - **Rust**: `1.92` 以上（Rust Edition 2024）
-- **Node.js / pnpm**: `pnpm` が利用可能な環境
+- **Node.js / パッケージマネージャ**: `pnpm`（または `npm` / `yarn` 等）
 - **Tauri v2 ビルド要件**: OS ごとのシステム依存パッケージ（[Tauri Prerequisites](https://v2.tauri.app/start/prerequisites/) を参照）
 
-### 1. リポジトリをクローンして SDK をビルドする
+### 1. 自分の Tauri v2 アプリに組み込む
+
+既存の Tauri v2 プロジェクト（または `pnpm create tauri-app` で作成したプロジェクト）に TauROS2 を追加します。
+
+#### (1) Rust 側プラグインの追加 (`src-tauri`)
 
 ```bash
-git clone https://github.com/LegitYew0108/TauROS2.git
-cd TauROS2
-
-# TypeScript フロントエンド SDK (dist-js/) をビルド
-pnpm install
-pnpm build
+cd src-tauri
+cargo add tauri-plugin-tauros2
 ```
 
-### 2. 自分の Tauri v2 アプリに組み込む
-
-既存の Tauri v2 プロジェクト（または `pnpm create tauri-app` で作成したプロジェクト）から、クローンした `TauROS2` ディレクトリを参照します。
-
-#### (1) Rust 側プラグインの追加 (`src-tauri/Cargo.toml`)
+または `src-tauri/Cargo.toml` に直接追記します：
 
 ```toml
 [dependencies]
 tauri = { version = "2", features = [] }
-tauri-plugin-tauros2 = { path = "/path/to/TauROS2" }
+tauri-plugin-tauros2 = "0.1"
 ```
 
 #### (2) プラグインの登録 (`src-tauri/src/lib.rs`)
@@ -92,21 +94,14 @@ pub fn run() {
 }
 ```
 
-#### (4) フロントエンド SDK の追加 (`package.json`)
+#### (4) フロントエンド SDK の追加
 
-```json
-{
-  "dependencies": {
-    "@tauri-apps/api": "^2.0.0",
-    "tauri-plugin-tauros2-api": "file:/path/to/TauROS2"
-  }
-}
-```
-
-追加後、アプリのディレクトリで依存パッケージをインストールします。
+アプリルートで TypeScript SDK をインストールします：
 
 ```bash
-pnpm install
+pnpm add tauri-plugin-tauros2-api
+# npm を利用する場合:
+# npm install tauri-plugin-tauros2-api
 ```
 
 #### (5) フロントエンド（TypeScript）での利用例
@@ -161,12 +156,14 @@ await sub.destroy()
 await client.disconnect()
 ```
 
-### 3. 同梱サンプルアプリで動作確認する
+### 2. 同梱サンプルアプリで動作確認する
 
 リポジトリには **React 版**（[`examples/tauri-app-react`](./examples/tauri-app-react/README.md)）と **Svelte 版**（[`examples/tauri-app-svelte`](./examples/tauri-app-svelte/README.md)）のサンプルアプリが同梱されています。
 
 ```bash
-# 1. リポジトリルートで SDK をビルド
+# 1. リポジトリをクローンして SDK をビルド
+git clone https://github.com/LegitYew0108/TauROS2.git
+cd TauROS2
 pnpm install
 pnpm build
 
@@ -179,14 +176,16 @@ pnpm tauri dev
 - **単体ループバック確認（ROS 2 不要）**: Transport に `rmw_zenoh_cpp` または `zenoh-bridge-ros2dds`、Zenoh Mode に `peer`（Endpoints 空欄）を選んで Connect し、同一トピックを Subscribe / Publish します。
 - **実 ROS 2 との接続**: ROS 2 側で `ros2 run rmw_zenoh_cpp rmw_zenohd` または `zenoh-bridge-ros2dds` を起動し、アプリ側で Mode を `client`、Endpoints に `tcp/127.0.0.1:7447`（または対象ホスト IP）を指定して Connect します。
 
-### 4. 開発・テストコマンド
+### 3. 開発・テストコマンド（リポジトリ開発者向け）
 
 ```bash
-# Rust 側のテスト & Lint
-cargo test --all-features
+# Rust 側のフォーマット・Lint・テスト
+cargo fmt --all -- --check
 cargo clippy --all-targets --all-features -- -D warnings
+cargo test --all-features
 
-# TypeScript SDK の型チェック・単体テスト・ビルド
+# TypeScript SDK の Lint / Format・型チェック・単体テスト・ビルド
+pnpm check
 pnpm typecheck
 pnpm test
 pnpm build
@@ -235,6 +234,7 @@ pnpm build
 
 ```text
 TauROS2/
+├── .github/workflows/            # GitHub Actions CI (TS / Rust) & Release CD
 ├── README.md                     # 日本語版 README（本ファイル）
 ├── README_EN.md                  # 英語版 README
 ├── assets/
@@ -247,6 +247,7 @@ TauROS2/
 ├── Cargo.toml                    # Rust プラグイン (tauri-plugin-tauros2) 定義・Feature 設定
 ├── build.rs                      # Tauri パーミッションスキーマ自動生成スクリプト
 ├── package.json                  # TypeScript SDK (tauri-plugin-tauros2-api) 定義
+├── biome.json                    # Biome (JS/TS Lint & Format) 設定
 ├── rollup.config.js              # SDK バンドル設定 (ESM / CJS / .d.ts 出力)
 ├── tsconfig.json                 # TypeScript ビルド設定
 ├── tsconfig.test.json            # テスト用 TypeScript 型チェック設定
