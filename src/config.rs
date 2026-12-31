@@ -43,7 +43,7 @@ pub enum TransportConfig {
     distro: RmwZenohDistro,
   },
   /// Eclipse `zenoh-bridge-ros2dds` compatible Zenoh transport.
-  #[serde(rename_all = "camelCase")]
+  #[serde(rename = "zenoh_bridge_ros2dds", rename_all = "camelCase")]
   ZenohBridgeRos2Dds {
     #[serde(default)]
     endpoints: Vec<String>,
@@ -280,5 +280,39 @@ mod tests {
       ros_type_to_dds_type("std_msgs::msg::dds_::String_"),
       "std_msgs::msg::dds_::String_"
     );
+  }
+
+  #[test]
+  fn serializes_and_deserializes_transport_config_kinds() {
+    let rmw_json = r#"{"kind":"rmw_zenoh","mode":"client","endpoints":["tcp/127.0.0.1:7447"],"domainId":0,"namespace":"/","nodeName":"tauros2_example","distro":"jazzy_plus"}"#;
+    let rmw: TransportConfig = serde_json::from_str(rmw_json).unwrap();
+    assert!(matches!(
+      rmw,
+      TransportConfig::RmwZenoh {
+        mode: ZenohMode::Client,
+        distro: RmwZenohDistro::JazzyPlus,
+        ..
+      }
+    ));
+
+    let bridge_json =
+      r#"{"kind":"zenoh_bridge_ros2dds","mode":"client","endpoints":["tcp/127.0.0.1:7447"],"scope":null}"#;
+    let bridge: TransportConfig = serde_json::from_str(bridge_json).unwrap();
+    assert!(matches!(
+      bridge,
+      TransportConfig::ZenohBridgeRos2Dds {
+        mode: ZenohMode::Client,
+        scope: None,
+        ..
+      }
+    ));
+    assert_eq!(
+      serde_json::to_value(&bridge).unwrap()["kind"],
+      "zenoh_bridge_ros2dds"
+    );
+
+    let ws_json = r#"{"kind":"rosbridge_ws","url":"ws://127.0.0.1:9090"}"#;
+    let ws: TransportConfig = serde_json::from_str(ws_json).unwrap();
+    assert!(matches!(ws, TransportConfig::RosbridgeWs { .. }));
   }
 }
