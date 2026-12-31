@@ -231,6 +231,9 @@ Current implementation status for ROS 2 features and core infrastructure (✅: I
 TauROS2/
 ├── README.md                     # Japanese README
 ├── README_EN.md                  # English README (this file)
+├── docs/
+│   ├── ARCHITECTURE.md           # Detailed architecture & internals (Japanese)
+│   └── ARCHITECTURE_EN.md        # Detailed architecture & internals (English)
 ├── AGENTS.md                     # Development guidelines & architecture notes
 ├── LICENSE                       # MIT License
 ├── Cargo.toml                    # Rust plugin (tauri-plugin-tauros2) manifest & features
@@ -274,74 +277,17 @@ TauROS2/
     └── tauri-app-svelte/         # Svelte Pub/Sub example Tauri app
 ```
 
-### Architecture & How It Works
+### Architecture Overview
 
-TauROS2 splits responsibilities cleanly: **message schemas and serialization live in the frontend (TypeScript)**, while **session lifecycle, transport communication, and backpressure control live in the backend (Rust)**.
+TauROS2 splits responsibilities cleanly: **message schemas and serialization live in the frontend (TypeScript)**, while **session lifecycle, transport communication, and rate control live in the backend (Rust)**.
 
-```mermaid
-flowchart LR
-    subgraph Frontend["Frontend (TypeScript / guest-js)"]
-        DSL["Schema DSL & Standard Msgs (defineMsg / ros.*)"]
-        Codec["XCDR1 / JSON Codec (@foxglove/cdr)"]
-        Client["Tauros2Client (client.ts)"]
-        DSL --> Codec --> Client
-    end
+- **Schema DSL & Codecs**: Define standard and custom ROS 2 messages purely in TypeScript and serialize to XCDR1 / JSON.
+- **Binary IPC**: Transfers payloads over Tauri v2 raw binary IPC (`InvokeBody::Raw` / `Channel`) without JSON or Base64 overhead.
+- **`SessionManager`**: Tracks all Pub/Sub handles in `EntityRegistry` for automatic re-attachment on reconnect/hot-swap and `throttle_ms` / `latest_only` rate control.
+- **Multi-Transport**: Unifies `rmw_zenoh_cpp`, `zenoh-bridge-ros2dds`, and future backends behind the `RosTransport` trait.
 
-    subgraph IPC["Tauri v2 Binary IPC"]
-        PubIPC["publish_bytes (InvokeBody::Raw)"]
-        SubIPC["create_subscriber (Tauri Channel)"]
-    end
-
-    subgraph Backend["Rust Plugin (src/)"]
-        Cmd["commands.rs"]
-        SM["SessionManager & EntityRegistry (session.rs)"]
-        Rate["Rate-Control Worker (throttle_ms / latest_only)"]
-        Trait["RosTransport Trait (transport/mod.rs)"]
-        Cmd --> SM --> Trait
-        SM <--> Rate
-    end
-
-    subgraph Transports["Transport Backends"]
-        Rmw["rmw_zenoh.rs (KeyExpr / @ros2_lv / Attachment)"]
-        Bridge["ros2dds_bridge.rs (scope/topic)"]
-        Ws["rosbridge_ws (Planned)"]
-        Trait --> Rmw
-        Trait --> Bridge
-        Trait -.-> Ws
-    end
-
-    subgraph ROS2["ROS 2 Network"]
-        Nodes["rmw_zenohd / zenoh-bridge-ros2dds / ROS 2 Nodes"]
-    end
-
-    Client --> PubIPC --> Cmd
-    Cmd --> SubIPC --> Client
-    Rmw --> Nodes
-    Bridge --> Nodes
-```
-
-#### 1. Schema DSL & Codecs (`guest-js/schema/`, `guest-js/codec/`)
-
-- `defineMsg()` and `ros.*` (primitives, nested structs, unbounded/bounded/fixed arrays, bounded strings) generate both a runtime intermediate representation (IR) and compile-time TypeScript types (`Infer<typeof Schema>`).
-- Based on the active transport's `WireFormat`, messages are serialized/deserialized as XCDR1 (little-endian with 4-byte encapsulation header via `@foxglove/cdr`) or JSON.
-
-#### 2. Binary IPC Framing (`guest-js/client.ts`, `src/commands.rs`, `src/payload.rs`)
-
-- To avoid JSON serialization and Base64 overhead on large or high-rate messages, payload transfers use Tauri v2 raw binary IPC:
-  - **Publish (TS -> Rust)**: Sent to `publish_bytes` via `InvokeBody::Raw` as `[0..8]: publisher_id (u64 LE) | [8]: format_tag (u8) | [9..]: payload`.
-  - **Subscribe (Rust -> TS)**: Streamed over `Channel<Response>` as `[0]: format_tag (u8) | [1..]: payload`.
-
-#### 3. Zero-Downtime Hot-Swap & Rate Control in `SessionManager` (`src/session.rs`)
-
-- Declared publisher/subscriber specs (`TopicSpec`) and delivery callbacks (`MessageSink`) are stored in `EntityRegistry`.
-- When `connect()` reconnects or switches transports, `SessionManager` opens the new transport and re-attaches all registered entities **before** closing the previous transport, so the frontend does not need to recreate handles.
-- Subscriptions configured with `throttle_ms` or `latest_only` are wrapped in a `tokio::sync::watch` channel and worker task in Rust, coalescing bursts to the latest sample so the WebView UI thread is not overwhelmed.
-
-#### 4. Transport Abstraction & Protocol Compatibility (`src/transport/`)
-
-- All backends implement `RosTransport` / `RawPublisher` / `RawSubscriber`, instantiated by `DefaultTransportFactory` from `TransportConfig`.
-- **`rmw_zenoh.rs`**: Constructs data key expressions (`<domain_id>/<topic>/<dds_type>/<type_hash>`), node/entity liveliness tokens (`@ros2_lv/...`), and 33-byte publication attachments (sequence number, UNIX nanosecond timestamp, 16-byte GID) to interoperate directly with `rmw_zenoh_cpp`.
-- **`ros2dds_bridge.rs`**: Publishes and subscribes XCDR1 payloads under `[<scope>/]<topic>` key expressions to interoperate with DDS-based ROS 2 nodes via `zenoh-bridge-ros2dds`.
+> [!NOTE]
+> For data-flow diagrams, binary IPC frame layouts, `rmw_zenoh_cpp` liveliness & attachment details, hot-swap mechanics, and Rust-side extension examples, see **[docs/ARCHITECTURE_EN.md](./docs/ARCHITECTURE_EN.md)**.
 
 ---
 

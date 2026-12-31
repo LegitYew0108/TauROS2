@@ -231,6 +231,9 @@ pnpm build
 TauROS2/
 ├── README.md                     # 日本語版 README（本ファイル）
 ├── README_EN.md                  # 英語版 README
+├── docs/
+│   ├── ARCHITECTURE.md           # アーキテクチャ・内部の仕組み詳細（日本語）
+│   └── ARCHITECTURE_EN.md        # アーキテクチャ・内部の仕組み詳細（英語）
 ├── AGENTS.md                     # 開発ガイドライン・構成メモ
 ├── LICENSE                       # MIT ライセンス
 ├── Cargo.toml                    # Rust プラグイン (tauri-plugin-tauros2) 定義・Feature 設定
@@ -274,74 +277,17 @@ TauROS2/
     └── tauri-app-svelte/         # Svelte の Pub/Sub サンプル Tauri アプリ
 ```
 
-### 仕組み（アーキテクチャ）
+### 仕組み（アーキテクチャ概要）
 
 TauROS2 は「**型定義・シリアライズはフロントエンド（TypeScript）**」「**セッション管理・トランスポート通信・レート制御はバックエンド（Rust）**」という役割分担で動作します。
 
-```mermaid
-flowchart LR
-    subgraph Frontend["フロントエンド (TypeScript / guest-js)"]
-        DSL["Schema DSL & 標準型 (defineMsg / ros.*)"]
-        Codec["XCDR1 / JSON Codec (@foxglove/cdr)"]
-        Client["Tauros2Client (client.ts)"]
-        DSL --> Codec --> Client
-    end
+- **Schema DSL & コーデック**: TypeScript だけで標準・カスタムメッセージを定義し、XCDR1 / JSON へ変換します。
+- **バイナリ IPC**: Tauri v2 の生バイナリ IPC（`InvokeBody::Raw` / `Channel`）で JSON / Base64 変換を介さず転送します。
+- **`SessionManager`**: `EntityRegistry` に全 Pub/Sub を保持し、再接続・トランスポート切替時の自動再アタッチや `throttle_ms` / `latest_only` による間引き配信を行います。
+- **マルチトランスポート**: `RosTransport` トレイトにより `rmw_zenoh_cpp` 互換・`zenoh-bridge-ros2dds` 互換などを統一的に扱います。
 
-    subgraph IPC["Tauri v2 バイナリ IPC"]
-        PubIPC["publish_bytes (InvokeBody::Raw)"]
-        SubIPC["create_subscriber (Tauri Channel)"]
-    end
-
-    subgraph Backend["Rust プラグイン (src/)"]
-        Cmd["commands.rs"]
-        SM["SessionManager & EntityRegistry (session.rs)"]
-        Rate["レート制御ワーカー (throttle_ms / latest_only)"]
-        Trait["RosTransport トレイト (transport/mod.rs)"]
-        Cmd --> SM --> Trait
-        SM <--> Rate
-    end
-
-    subgraph Transports["トランスポート実装"]
-        Rmw["rmw_zenoh.rs (KeyExpr / @ros2_lv / Attachment)"]
-        Bridge["ros2dds_bridge.rs (scope/topic)"]
-        Ws["rosbridge_ws (未実装・予定)"]
-        Trait --> Rmw
-        Trait --> Bridge
-        Trait -.-> Ws
-    end
-
-    subgraph ROS2["ROS 2 ネットワーク"]
-        Nodes["rmw_zenohd / zenoh-bridge-ros2dds / ROS 2 Nodes"]
-    end
-
-    Client --> PubIPC --> Cmd
-    Cmd --> SubIPC --> Client
-    Rmw --> Nodes
-    Bridge --> Nodes
-```
-
-#### 1. Schema DSL とコーデック（`guest-js/schema/`, `guest-js/codec/`）
-
-- `defineMsg()` と `ros.*`（プリミティブ・ネスト・可変長/境界付き/固定長配列・境界付き文字列）から内部 IR（中間表現）と TypeScript の静的型（`Infer<typeof Schema>`）を同時に生成します。
-- 接続中トランスポートの `WireFormat` に応じて、XCDR1（`@foxglove/cdr` によるリトルエンディアン + 4 バイトカプセル化ヘッダ）または JSON へシリアライズ／デシリアライズします。
-
-#### 2. バイナリ IPC フレーミング（`guest-js/client.ts`, `src/commands.rs`, `src/payload.rs`）
-
-- 大容量・高頻度メッセージでの JSON シリアライズや Base64 変換のオーバーヘッドを避けるため、データ送受信には Tauri v2 の生バイナリ IPC を使用します。
-  - **Publish（TS → Rust）**: `publish_bytes` コマンドへ `InvokeBody::Raw` として `[0..8]: publisher_id (u64 LE) | [8]: format_tag (u8) | [9..]: payload` を送信します。
-  - **Subscribe（Rust → TS）**: `Channel<Response>` 経由で `[0]: format_tag (u8) | [1..]: payload` を配信します。
-
-#### 3. `SessionManager` による無停止切替とレート制御（`src/session.rs`）
-
-- 宣言された Publisher / Subscriber の仕様（`TopicSpec`）と配信先コールバック（`MessageSink`）は `EntityRegistry` に保持されます。
-- `connect()` で再接続や別トランスポートへの切り替えを行う際、新しいトランスポートを開いて全エンティティを再アタッチしてから旧トランスポートを閉じるため、フロントエンド側でエンティティを作り直す必要がありません。
-- `throttle_ms` や `latest_only` が指定された Subscriber は、Rust 側で `tokio::sync::watch` チャンネルとワーカータスクを挟んで最新メッセージへ間引き、WebView（UI スレッド）への過剰な負荷を防ぎます。
-
-#### 4. トランスポート抽象とプロトコル互換（`src/transport/`）
-
-- すべての通信バックエンドは `RosTransport` / `RawPublisher` / `RawSubscriber` トレイトを実装し、`DefaultTransportFactory` が `TransportConfig` に応じて生成します。
-- **`rmw_zenoh.rs`**: データキー `<domain_id>/<topic>/<dds_type>/<type_hash>`、ノード／エンティティの Liveliness トークン（`@ros2_lv/...`）、および 33 バイトの Publication Attachment（シーケンス番号・UNIX ナノ秒タイムスタンプ・16 バイト GID）を生成し、`rmw_zenoh_cpp` ネットワークと直接通信します。
-- **`ros2dds_bridge.rs`**: `[<scope>/]<topic>` 形式のキー式で XCDR1 ペイロードを送受信し、`zenoh-bridge-ros2dds` 経由で DDS ベースの ROS 2 ノードと通信します。
+> [!NOTE]
+> データフロー図、バイナリ IPC フレーム仕様、`rmw_zenoh_cpp` Liveliness / Attachment 仕様、ホットスワップ手順、Rust 側拡張例などの詳しい解説は **[docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)** を参照してください。
 
 ---
 
