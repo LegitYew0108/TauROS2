@@ -1,3 +1,13 @@
 [default]
-description = "Default permissions for the plugin"
-permissions = ["allow-ping"]
+description = "Default permissions for the TauROS2 plugin"
+permissions = [
+  "allow-ping",
+  "allow-connect",
+  "allow-disconnect",
+  "allow-status",
+  "allow-create-publisher",
+  "allow-publish-bytes",
+  "allow-destroy-publisher",
+  "allow-create-subscriber",
+  "allow-destroy-subscriber",
+]

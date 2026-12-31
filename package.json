@@ -25,6 +25,7 @@
     "pretest": "pnpm build"
   },
   "dependencies": {
+    "@foxglove/cdr": "^3.5.1",
     "@tauri-apps/api": "^2.0.0"
   },
   "devDependencies": {
