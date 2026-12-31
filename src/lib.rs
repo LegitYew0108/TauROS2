@@ -1,6 +1,6 @@
 use tauri::{
-  plugin::{Builder, TauriPlugin},
-  Manager, Runtime,
+    Manager, Runtime,
+    plugin::{Builder, TauriPlugin},
 };
 
 pub mod config;
@@ -30,36 +30,36 @@ pub use mobile::Tauros2;
 
 /// Extensions to [`tauri::App`], [`tauri::AppHandle`] and [`tauri::Window`] to access the tauros2 APIs.
 pub trait Tauros2Ext<R: Runtime> {
-  fn tauros2(&self) -> &Tauros2<R>;
+    fn tauros2(&self) -> &Tauros2<R>;
 }
 
 impl<R: Runtime, T: Manager<R>> crate::Tauros2Ext<R> for T {
-  fn tauros2(&self) -> &Tauros2<R> {
-    self.state::<Tauros2<R>>().inner()
-  }
+    fn tauros2(&self) -> &Tauros2<R> {
+        self.state::<Tauros2<R>>().inner()
+    }
 }
 
 /// Initializes the plugin.
 pub fn init<R: Runtime>() -> TauriPlugin<R> {
-  Builder::new("tauros2")
-    .invoke_handler(tauri::generate_handler![
-      commands::ping,
-      commands::connect,
-      commands::disconnect,
-      commands::status,
-      commands::create_publisher,
-      commands::publish_bytes,
-      commands::destroy_publisher,
-      commands::create_subscriber,
-      commands::destroy_subscriber,
-    ])
-    .setup(|app, api| {
-      #[cfg(mobile)]
-      let tauros2 = mobile::init(app, api)?;
-      #[cfg(desktop)]
-      let tauros2 = desktop::init(app, api)?;
-      app.manage(tauros2);
-      Ok(())
-    })
-    .build()
+    Builder::new("tauros2")
+        .invoke_handler(tauri::generate_handler![
+            commands::ping,
+            commands::connect,
+            commands::disconnect,
+            commands::status,
+            commands::create_publisher,
+            commands::publish_bytes,
+            commands::destroy_publisher,
+            commands::create_subscriber,
+            commands::destroy_subscriber,
+        ])
+        .setup(|app, api| {
+            #[cfg(mobile)]
+            let tauros2 = mobile::init(app, api)?;
+            #[cfg(desktop)]
+            let tauros2 = desktop::init(app, api)?;
+            app.manage(tauros2);
+            Ok(())
+        })
+        .build()
 }
