@@ -4,23 +4,24 @@ import { cwd } from 'node:process'
 import typescript from '@rollup/plugin-typescript'
 
 const pkg = JSON.parse(readFileSync(join(cwd(), 'package.json'), 'utf8'))
+const entryExport = pkg.exports['.'] ?? pkg.exports
 
 export default {
   input: 'guest-js/index.ts',
   output: [
     {
-      file: pkg.exports.import,
+      file: entryExport.import,
       format: 'esm'
     },
     {
-      file: pkg.exports.require,
+      file: entryExport.require,
       format: 'cjs'
     }
   ],
   plugins: [
     typescript({
       declaration: true,
-      declarationDir: dirname(pkg.exports.import)
+      declarationDir: dirname(entryExport.import)
     })
   ],
   external: [

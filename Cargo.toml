@@ -3,9 +3,29 @@ name = "tauri-plugin-tauros2"
 version = "0.1.0"
 authors = [ "LegitYew0108" ]
 description = "Multi-transport ROS 2 communication plugin for Tauri v2"
+license = "MIT"
+repository = "https://github.com/LegitYew0108/TauROS2"
+homepage = "https://github.com/LegitYew0108/TauROS2"
+readme = "README.md"
+keywords = ["tauri", "tauri-plugin", "ros2", "zenoh", "robotics"]
+categories = ["api-bindings", "gui", "network-programming", "science::robotics"]
 edition = "2024"
 rust-version = "1.92"
-exclude = ["/examples", "/dist-js", "/guest-js", "/node_modules"]
+exclude = [
+  "/examples",
+  "/dist-js",
+  "/guest-js",
+  "/node_modules",
+  "/docs",
+  "/assets",
+  "/package.json",
+  "/pnpm-lock.yaml",
+  "/rollup.config.js",
+  "/tsconfig.json",
+  "/tsconfig.test.json",
+  "/vitest.config.ts",
+  "/AGENTS.md",
+]
 links = "tauri-plugin-tauros2"
 
 [features]

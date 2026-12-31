@@ -2,22 +2,45 @@
   "name": "tauri-plugin-tauros2-api",
   "version": "0.1.0",
   "author": "LegitYew0108",
+  "license": "MIT",
   "description": "TypeScript frontend SDK for TauROS2 (Tauri v2 multi-transport ROS 2 plugin)",
+  "homepage": "https://github.com/LegitYew0108/TauROS2#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/LegitYew0108/TauROS2.git"
+  },
+  "bugs": {
+    "url": "https://github.com/LegitYew0108/TauROS2/issues"
+  },
+  "keywords": [
+    "tauri",
+    "tauri-plugin",
+    "ros2",
+    "zenoh",
+    "robotics",
+    "cdr"
+  ],
+  "packageManager": "pnpm@12.6.0",
   "type": "module",
   "types": "./dist-js/index.d.ts",
   "main": "./dist-js/index.cjs",
   "module": "./dist-js/index.js",
   "exports": {
-    "types": "./dist-js/index.d.ts",
-    "import": "./dist-js/index.js",
-    "require": "./dist-js/index.cjs"
+    ".": {
+      "types": "./dist-js/index.d.ts",
+      "import": "./dist-js/index.js",
+      "require": "./dist-js/index.cjs"
+    }
   },
   "files": [
     "dist-js",
-    "README.md"
+    "README.md",
+    "README_EN.md",
+    "LICENSE"
   ],
   "scripts": {
-    "build": "rollup -c",
+    "clean": "node -e \"import('node:fs').then((fs) => fs.rmSync('dist-js', { recursive: true, force: true }))\"",
+    "build": "pnpm clean && rollup -c",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
     "test": "vitest run",
     "test:watch": "vitest",
