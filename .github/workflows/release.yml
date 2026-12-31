@@ -1,0 +1,271 @@
+name: Release (npm, crates.io & GitHub Release)
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run only (verify packaging without publishing)'
+        type: boolean
+        required: true
+        default: true
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate release versions
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      npm_tag: ${{ steps.check.outputs.npm_tag }}
+      dry_run: ${{ steps.check.outputs.dry_run }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify package.json, Cargo.toml, and tag versions match
+        id: check
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          PKG_VERSION=$(node -p "require('./package.json').version")
+          CARGO_VERSION=$(python3 -c "import tomllib; print(tomllib.load(open('Cargo.toml', 'rb'))['package']['version'])")
+
+          echo "package.json version: ${PKG_VERSION}"
+          echo "Cargo.toml version:   ${CARGO_VERSION}"
+
+          if [ "${PKG_VERSION}" != "${CARGO_VERSION}" ]; then
+            echo "::error::Version mismatch: package.json (${PKG_VERSION}) != Cargo.toml (${CARGO_VERSION})"
+            exit 1
+          fi
+
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            TAG_VERSION="${GITHUB_REF#refs/tags/v}"
+            echo "Git tag version:      ${TAG_VERSION}"
+            if [ "${TAG_VERSION}" != "${PKG_VERSION}" ]; then
+              echo "::error::Version mismatch: tag v${TAG_VERSION} != package.json (${PKG_VERSION})"
+              exit 1
+            fi
+          fi
+
+          if [[ "${PKG_VERSION}" == *-* ]]; then
+            NPM_TAG="next"
+          else
+            NPM_TAG="latest"
+          fi
+
+          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ] && [ "${{ inputs.dry_run }}" = "true" ]; then
+            DRY_RUN="true"
+          else
+            DRY_RUN="false"
+          fi
+
+          echo "version=${PKG_VERSION}" >> "${GITHUB_OUTPUT}"
+          echo "npm_tag=${NPM_TAG}" >> "${GITHUB_OUTPUT}"
+          echo "dry_run=${DRY_RUN}" >> "${GITHUB_OUTPUT}"
+
+  verify-npm:
+    name: Verify npm package (dry-run)
+    needs: validate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Run unit tests
+        run: pnpm test
+
+      - name: Build package
+        run: pnpm build
+
+      - name: Verify tarball contents
+        run: pnpm pack --dry-run
+
+      - name: Verify npm publish (dry-run)
+        run: pnpm publish --dry-run --no-git-checks --access public --tag "${{ needs.validate.outputs.npm_tag }}"
+
+  verify-crates:
+    name: Verify crates.io package (dry-run)
+    needs: validate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Tauri Linux system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libwebkit2gtk-4.1-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            libssl-dev \
+            pkg-config
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Run Rust tests
+        run: cargo test --all-features
+
+      - name: Verify crate contents
+        run: cargo package --list
+
+      - name: Verify crates.io publish (dry-run)
+        run: cargo publish --dry-run --all-features
+
+  publish-npm:
+    name: Publish to npm
+    needs: [validate, verify-npm, verify-crates]
+    if: needs.validate.outputs.dry_run != 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'pnpm'
+          registry-url: 'https://registry.npmjs.org'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build package
+        run: pnpm build
+
+      - name: Publish to npm
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${NODE_AUTH_TOKEN}" ]; then
+            echo "::error::NPM_TOKEN secret is not set. Add NPM_TOKEN in GitHub repository Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+
+          PUBLISH_ARGS=(
+            --no-git-checks
+            --access public
+            --tag "${{ needs.validate.outputs.npm_tag }}"
+          )
+          if [ "${{ github.event.repository.private }}" = "false" ]; then
+            PUBLISH_ARGS+=(--provenance)
+          fi
+
+          pnpm publish "${PUBLISH_ARGS[@]}"
+
+  publish-crates:
+    name: Publish to crates.io
+    needs: [validate, verify-npm, verify-crates]
+    if: needs.validate.outputs.dry_run != 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Tauri Linux system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libwebkit2gtk-4.1-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            libssl-dev \
+            pkg-config
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Publish to crates.io
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${CARGO_REGISTRY_TOKEN}" ]; then
+            echo "::error::CARGO_REGISTRY_TOKEN secret is not set. Add CARGO_REGISTRY_TOKEN in GitHub repository Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+
+          cargo publish --all-features
+
+  github-release:
+    name: Create GitHub Release
+    needs: [validate, publish-npm, publish-crates]
+    if: needs.validate.outputs.dry_run != 'true' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.validate.outputs.version }}
+          NPM_TAG: ${{ needs.validate.outputs.npm_tag }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+
+          TAG="v${VERSION}"
+          if gh release view "${TAG}" --repo "${REPO}" >/dev/null 2>&1; then
+            echo "GitHub Release ${TAG} already exists; skipping creation."
+            exit 0
+          fi
+
+          NOTES=$(cat <<EOF
+          ## Packages
+          - **npm**: [\`tauri-plugin-tauros2-api@${VERSION}\`](https://www.npmjs.com/package/tauri-plugin-tauros2-api/v/${VERSION})
+          - **crates.io**: [\`tauri-plugin-tauros2 ${VERSION}\`](https://crates.io/crates/tauri-plugin-tauros2/${VERSION})
+          EOF
+          )
+
+          RELEASE_ARGS=(
+            "${TAG}"
+            --repo "${REPO}"
+            --title "${TAG}"
+            --notes "${NOTES}"
+            --generate-notes
+          )
+          if [ "${NPM_TAG}" = "next" ]; then
+            RELEASE_ARGS+=(--prerelease)
+          fi
+
+          gh release create "${RELEASE_ARGS[@]}"

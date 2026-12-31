@@ -1,24 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  defineMsg,
-  Empty,
-  Header,
-  Joy,
-  ros,
-  RosBool,
-  RosString,
-  Twist,
-} from '../index'
+import { defineMsg, Empty, Header, Joy, RosBool, RosString, ros, Twist } from '../index'
 
 describe('XCDR1 binary codec', () => {
   it('encodes std_msgs/msg/String identically to ROS 2 FastCDR golden bytes', () => {
     const encoded = RosString.encodeCdr({ data: 'hello' })
     // 4-byte XCDR1 LE header (00 01 00 00) + uint32 length 6 (06 00 00 00) + "hello\0"
     expect(Array.from(encoded)).toEqual([
-      0x00, 0x01, 0x00, 0x00,
-      0x06, 0x00, 0x00, 0x00,
-      0x68, 0x65, 0x6c, 0x6c, 0x6f, 0x00,
+      0x00, 0x01, 0x00, 0x00, 0x06, 0x00, 0x00, 0x00, 0x68, 0x65, 0x6c, 0x6c, 0x6f, 0x00,
     ])
     expect(RosString.decodeCdr(encoded)).toEqual({ data: 'hello' })
   })
@@ -26,11 +15,7 @@ describe('XCDR1 binary codec', () => {
   it('handles empty strings and UTF-8 Japanese strings', () => {
     const emptyBytes = RosString.encodeCdr({ data: '' })
     // Header + uint32(1) + NUL byte
-    expect(Array.from(emptyBytes)).toEqual([
-      0x00, 0x01, 0x00, 0x00,
-      0x01, 0x00, 0x00, 0x00,
-      0x00,
-    ])
+    expect(Array.from(emptyBytes)).toEqual([0x00, 0x01, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00])
     expect(RosString.decodeCdr(emptyBytes)).toEqual({ data: '' })
 
     const jpText = 'こんにちは TauROS2 🚀'
@@ -129,15 +114,9 @@ describe('XCDR1 binary codec', () => {
     expect(CustomPacket.decodeCdr(bytes)).toEqual(msg)
 
     // Validation on bounds / fixed length
-    expect(() =>
-      CustomPacket.encodeCdr({ ...msg, cells: [1, 2, 3] }),
-    ).toThrow(RangeError)
-    expect(() =>
-      CustomPacket.encodeCdr({ ...msg, values: [1, 2, 3, 4, 5] }),
-    ).toThrow(RangeError)
-    expect(() =>
-      CustomPacket.encodeCdr({ ...msg, tag: '123456789' }),
-    ).toThrow(RangeError)
+    expect(() => CustomPacket.encodeCdr({ ...msg, cells: [1, 2, 3] })).toThrow(RangeError)
+    expect(() => CustomPacket.encodeCdr({ ...msg, values: [1, 2, 3, 4, 5] })).toThrow(RangeError)
+    expect(() => CustomPacket.encodeCdr({ ...msg, tag: '123456789' })).toThrow(RangeError)
   })
 
   it('supports JSON codec roundtrip including bigint and Base64 uint8[] decoding', () => {

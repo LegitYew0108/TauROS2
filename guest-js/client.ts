@@ -228,7 +228,8 @@ export class Tauros2Client {
 
     const onEvent = new Channel<ArrayBuffer>((raw) => {
       try {
-        const buffer = raw instanceof ArrayBuffer ? raw : new Uint8Array(raw as ArrayLike<number>).buffer
+        const buffer =
+          raw instanceof ArrayBuffer ? raw : new Uint8Array(raw as ArrayLike<number>).buffer
         const { format, payload } = decodeSubscribeFrame(buffer)
         const decoded =
           format === 'cdr'

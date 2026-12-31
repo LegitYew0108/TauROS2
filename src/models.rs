@@ -6,24 +6,24 @@ use crate::session::EntityId;
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PingRequest {
-  pub value: Option<String>,
+    pub value: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PingResponse {
-  pub value: Option<String>,
+    pub value: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ConnectResponse {
-  pub wire_format: WireFormat,
-  pub session_id: String,
+    pub wire_format: WireFormat,
+    pub session_id: String,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EntityIdResponse {
-  pub id: EntityId,
+    pub id: EntityId,
 }

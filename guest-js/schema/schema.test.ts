@@ -1,6 +1,14 @@
 import { describe, expect, expectTypeOf, it } from 'vitest'
 
-import { defineMsg, Header, Joy, ros, rosTypeToDdsType, Twist, type Infer } from '../index'
+import {
+  defineMsg,
+  Header,
+  type Infer,
+  type Joy,
+  ros,
+  rosTypeToDdsType,
+  type Twist,
+} from '../index'
 
 describe('Schema DSL and TypeScript type inference', () => {
   it('infers primitive, bigint, nested, array, and fixedArray types accurately', () => {

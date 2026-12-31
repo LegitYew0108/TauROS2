@@ -4,28 +4,29 @@ import { cwd } from 'node:process'
 import typescript from '@rollup/plugin-typescript'
 
 const pkg = JSON.parse(readFileSync(join(cwd(), 'package.json'), 'utf8'))
+const entryExport = pkg.exports['.'] ?? pkg.exports
 
 export default {
   input: 'guest-js/index.ts',
   output: [
     {
-      file: pkg.exports.import,
-      format: 'esm'
+      file: entryExport.import,
+      format: 'esm',
     },
     {
-      file: pkg.exports.require,
-      format: 'cjs'
-    }
+      file: entryExport.require,
+      format: 'cjs',
+    },
   ],
   plugins: [
     typescript({
       declaration: true,
-      declarationDir: dirname(pkg.exports.import)
-    })
+      declarationDir: dirname(entryExport.import),
+    }),
   ],
   external: [
     /^@tauri-apps\/api/,
     ...Object.keys(pkg.dependencies || {}),
-    ...Object.keys(pkg.peerDependencies || {})
-  ]
+    ...Object.keys(pkg.peerDependencies || {}),
+  ],
 }

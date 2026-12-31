@@ -8,8 +8,34 @@ export async function ping(value: string): Promise<string | null> {
   }).then((r) => (r.value ? r.value : null))
 }
 
+export type {
+  ConnectionState,
+  ConnectResponse,
+  EntityIdResponse,
+  Publisher,
+  QosDurability,
+  QosHistory,
+  QosProfile,
+  QosReliability,
+  RmwZenohDistro,
+  SubscribeOptions,
+  Subscriber,
+  TopicSpec,
+  TransportConfig,
+  WireFormat,
+  ZenohMode,
+} from './client'
+export {
+  createClient,
+  decodeSubscribeFrame,
+  encodePublishFrame,
+  Tauros2Client,
+  tagToWireFormat,
+  wireFormatToTag,
+} from './client'
+export { decodeCdrMessage, encodeCdrMessage } from './codec/cdr'
+export { decodeJsonMessage, encodeJsonMessage } from './codec/json'
 export { defineMsg, ros, rosTypeToDdsType } from './schema/primitives'
-export { FIELD_TYPE_ID } from './schema/types'
 export type {
   DefineMsgOptions,
   FieldIr,
@@ -25,46 +51,20 @@ export type {
   PrimitiveKind,
   SequenceFieldIr,
 } from './schema/types'
-
-export { decodeCdrMessage, encodeCdrMessage } from './codec/cdr'
-export { decodeJsonMessage, encodeJsonMessage } from './codec/json'
+export { FIELD_TYPE_ID } from './schema/types'
 
 export {
-  Tauros2Client,
-  createClient,
-  decodeSubscribeFrame,
-  encodePublishFrame,
-  tagToWireFormat,
-  wireFormatToTag,
-} from './client'
-export type {
-  ConnectResponse,
-  ConnectionState,
-  EntityIdResponse,
-  Publisher,
-  QosDurability,
-  QosHistory,
-  QosProfile,
-  QosReliability,
-  RmwZenohDistro,
-  SubscribeOptions,
-  Subscriber,
-  TopicSpec,
-  TransportConfig,
-  WireFormat,
-  ZenohMode,
-} from './client'
-
-export {
+  builtinInterfaces,
   Duration,
   Empty,
   Float32,
   Float64,
+  geometryMsgs,
   Header,
+  Int8,
   Int16,
   Int32,
   Int64,
-  Int8,
   Joy,
   MultiArrayDimension,
   MultiArrayLayout,
@@ -73,16 +73,14 @@ export {
   Quaternion,
   RosBool,
   RosString,
+  sensorMsgs,
+  stdMsgs,
   Time,
   Twist,
+  UInt8,
+  UInt8MultiArray,
   UInt16,
   UInt32,
   UInt64,
-  UInt8,
-  UInt8MultiArray,
   Vector3,
-  builtinInterfaces,
-  geometryMsgs,
-  sensorMsgs,
-  stdMsgs,
 } from './std/index'
