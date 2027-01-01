@@ -37,7 +37,7 @@ impl<R: Runtime> Tauros2<R> {
         &self.session
     }
 
-    /// Connect or hot-swap to the configured ROS 2 transport.
+    /// Connect (or reconnect) to the configured ROS 2 transport.
     pub async fn connect(&self, config: TransportConfig) -> crate::Result<ConnectResponse> {
         let info = self.session.connect(config).await?;
         Ok(ConnectResponse {

@@ -26,6 +26,11 @@ pub struct ConnectionInfo {
     pub session_id: String,
 }
 
+struct DetachedHandles {
+    transport: Option<Arc<dyn RosTransport>>,
+    subscribers: Vec<Box<dyn RawSubscriber>>,
+}
+
 struct PublisherRecord {
     spec: TopicSpec,
     handle: Option<Arc<dyn RawPublisher>>,
@@ -108,20 +113,61 @@ impl SessionManager {
             .and_then(|guard| guard.as_ref().map(|t| t.wire_format()))
     }
 
-    /// Connect (or hot-swap) to a transport described by `config`.
+    /// Detach all active publisher/subscriber handles and take the active transport.
     ///
-    /// The new transport is opened and all registered publishers/subscribers in [`EntityRegistry`]
-    /// are re-attached **before** the previous transport is closed, minimizing interruption.
+    /// Caller must hold `self.lifecycle_lock`.
+    fn detach_active_handles(&self) -> DetachedHandles {
+        let transport = {
+            let mut guard = self
+                .active_transport
+                .write()
+                .expect("active_transport lock poisoned");
+            guard.take()
+        };
+
+        let mut subscribers: Vec<Box<dyn RawSubscriber>> = Vec::new();
+        {
+            let mut reg = self.registry.write().expect("registry lock poisoned");
+            for rec in reg.publishers.values_mut() {
+                rec.handle = None;
+            }
+            for rec in reg.subscribers.values_mut() {
+                if let Some(sub) = rec.handle.take() {
+                    subscribers.push(sub);
+                }
+            }
+        }
+
+        DetachedHandles {
+            transport,
+            subscribers,
+        }
+    }
+
+    /// Connect (or reconnect) to a transport described by `config`.
+    ///
+    /// Any existing active transport and attached handles are detached and closed **before**
+    /// opening the new transport (break-before-make), while registered entity specs in
+    /// [`EntityRegistry`] are preserved and automatically re-attached once the new transport
+    /// connects. If opening or re-attaching fails, no old transport remains active and
+    /// [`ConnectionState::Error`] accurately reflects the disconnected error state.
     pub async fn connect(&self, config: TransportConfig) -> Result<ConnectionInfo> {
         let _lifecycle = self.lifecycle_lock.lock().await;
 
-        let previous_state = self.status();
-        let _ = self.state_tx.send(ConnectionState::Connecting);
+        let detached = self.detach_active_handles();
+        self.state_tx.send_replace(ConnectionState::Connecting);
+
+        for old_sub in detached.subscribers {
+            let _ = old_sub.close().await;
+        }
+        if let Some(old) = detached.transport {
+            let _ = old.close().await;
+        }
 
         let new_transport = match self.factory.connect(&config).await {
             Ok(t) => t,
             Err(err) => {
-                let _ = self.state_tx.send(ConnectionState::Error {
+                self.state_tx.send_replace(ConnectionState::Error {
                     message: err.to_string(),
                 });
                 return Err(Error::Transport(err));
@@ -144,7 +190,7 @@ impl SessionManager {
             (pubs, subs)
         };
 
-        // Re-attach all registered entities on the new transport before swapping.
+        // Re-attach all registered entities on the new transport before marking connected.
         let mut new_pubs: Vec<(EntityId, Arc<dyn RawPublisher>)> =
             Vec::with_capacity(pub_specs.len());
         let mut new_subs: Vec<(EntityId, Box<dyn RawSubscriber>)> =
@@ -168,12 +214,13 @@ impl SessionManager {
                 let _ = sub.close().await;
             }
             let _ = new_transport.close().await;
-            let _ = self.state_tx.send(previous_state);
+            self.state_tx.send_replace(ConnectionState::Error {
+                message: err.to_string(),
+            });
             return Err(Error::Transport(err));
         }
 
-        // Atomically swap handles and active transport.
-        let mut old_subs: Vec<Box<dyn RawSubscriber>> = Vec::new();
+        // Install newly attached handles and active transport.
         {
             let mut reg = self.registry.write().expect("registry lock poisoned");
             for (id, handle) in new_pubs {
@@ -182,39 +229,29 @@ impl SessionManager {
                 }
             }
             for (id, handle) in new_subs {
-                if let Some(rec) = reg.subscribers.get_mut(&id)
-                    && let Some(old_sub) = rec.handle.replace(handle)
-                {
-                    old_subs.push(old_sub);
+                if let Some(rec) = reg.subscribers.get_mut(&id) {
+                    rec.handle = Some(handle);
                 }
             }
         }
 
-        let old_transport = {
+        {
             let mut guard = self
                 .active_transport
                 .write()
                 .expect("active_transport lock poisoned");
-            guard.replace(Arc::clone(&new_transport))
-        };
+            *guard = Some(Arc::clone(&new_transport));
+        }
 
         let info = ConnectionInfo {
             wire_format: new_transport.wire_format(),
             session_id: new_transport.session_id(),
         };
 
-        let _ = self.state_tx.send(ConnectionState::Connected {
+        self.state_tx.send_replace(ConnectionState::Connected {
             wire_format: info.wire_format,
             session_id: info.session_id.clone(),
         });
-
-        // Cleanly close previous handles and transport after cutover completes.
-        for old_sub in old_subs {
-            let _ = old_sub.close().await;
-        }
-        if let Some(old) = old_transport {
-            let _ = old.close().await;
-        }
 
         Ok(info)
     }
@@ -223,33 +260,13 @@ impl SessionManager {
     pub async fn disconnect(&self) -> Result<()> {
         let _lifecycle = self.lifecycle_lock.lock().await;
 
-        let old_transport = {
-            let mut guard = self
-                .active_transport
-                .write()
-                .expect("active_transport lock poisoned");
-            guard.take()
-        };
+        let detached = self.detach_active_handles();
+        self.state_tx.send_replace(ConnectionState::Disconnected);
 
-        let mut old_subs: Vec<Box<dyn RawSubscriber>> = Vec::new();
-        {
-            let mut reg = self.registry.write().expect("registry lock poisoned");
-            for rec in reg.publishers.values_mut() {
-                rec.handle = None;
-            }
-            for rec in reg.subscribers.values_mut() {
-                if let Some(sub) = rec.handle.take() {
-                    old_subs.push(sub);
-                }
-            }
-        }
-
-        let _ = self.state_tx.send(ConnectionState::Disconnected);
-
-        for old_sub in old_subs {
+        for old_sub in detached.subscribers {
             let _ = old_sub.close().await;
         }
-        if let Some(old) = old_transport {
+        if let Some(old) = detached.transport {
             old.close().await?;
         }
 
@@ -428,9 +445,12 @@ mod tests {
         id: String,
         wire_format: WireFormat,
         closed: AtomicBool,
+        fail_create_publisher: AtomicBool,
+        fail_create_subscriber: AtomicBool,
         published: StdMutex<Vec<(String, RosPayload)>>,
         subscribers: StdMutex<Vec<(String, MessageSink)>>,
         closed_subscribers: AtomicUsize,
+        events: Option<Arc<StdMutex<Vec<String>>>>,
     }
 
     impl MockTransportState {
@@ -439,9 +459,30 @@ mod tests {
                 id: id.to_string(),
                 wire_format,
                 closed: AtomicBool::new(false),
+                fail_create_publisher: AtomicBool::new(false),
+                fail_create_subscriber: AtomicBool::new(false),
                 published: StdMutex::new(Vec::new()),
                 subscribers: StdMutex::new(Vec::new()),
                 closed_subscribers: AtomicUsize::new(0),
+                events: None,
+            })
+        }
+
+        fn with_events(
+            id: &str,
+            wire_format: WireFormat,
+            events: Arc<StdMutex<Vec<String>>>,
+        ) -> Arc<Self> {
+            Arc::new(Self {
+                id: id.to_string(),
+                wire_format,
+                closed: AtomicBool::new(false),
+                fail_create_publisher: AtomicBool::new(false),
+                fail_create_subscriber: AtomicBool::new(false),
+                published: StdMutex::new(Vec::new()),
+                subscribers: StdMutex::new(Vec::new()),
+                closed_subscribers: AtomicUsize::new(0),
+                events: Some(events),
             })
         }
 
@@ -505,6 +546,11 @@ mod tests {
             &self,
             spec: &TopicSpec,
         ) -> std::result::Result<Arc<dyn RawPublisher>, TransportError> {
+            if self.state.fail_create_publisher.load(Ordering::SeqCst) {
+                return Err(TransportError::PublishFailed(
+                    "mock create_publisher failure".to_string(),
+                ));
+            }
             Ok(Arc::new(MockPublisher {
                 topic_name: spec.normalized_topic_name(),
                 state: Arc::clone(&self.state),
@@ -516,6 +562,11 @@ mod tests {
             spec: &TopicSpec,
             sink: MessageSink,
         ) -> std::result::Result<Box<dyn RawSubscriber>, TransportError> {
+            if self.state.fail_create_subscriber.load(Ordering::SeqCst) {
+                return Err(TransportError::SubscribeFailed(
+                    "mock create_subscriber failure".to_string(),
+                ));
+            }
             self.state
                 .subscribers
                 .lock()
@@ -528,12 +579,33 @@ mod tests {
 
         async fn close(&self) -> std::result::Result<(), TransportError> {
             self.state.closed.store(true, Ordering::SeqCst);
+            if let Some(events) = &self.state.events {
+                events
+                    .lock()
+                    .unwrap()
+                    .push(format!("close:{}", self.state.id));
+            }
             Ok(())
         }
     }
 
+    enum MockConnectOutcome {
+        Ok(Arc<MockTransportState>),
+        Err(String),
+    }
+
     struct MockFactory {
-        queue: StdMutex<Vec<Arc<MockTransportState>>>,
+        queue: StdMutex<Vec<MockConnectOutcome>>,
+        events: Option<Arc<StdMutex<Vec<String>>>>,
+    }
+
+    impl MockFactory {
+        fn from_states(states: Vec<Arc<MockTransportState>>) -> Self {
+            Self {
+                queue: StdMutex::new(states.into_iter().map(MockConnectOutcome::Ok).collect()),
+                events: None,
+            }
+        }
     }
 
     #[async_trait]
@@ -542,8 +614,20 @@ mod tests {
             &self,
             _config: &TransportConfig,
         ) -> std::result::Result<Arc<dyn RosTransport>, TransportError> {
-            let state = self.queue.lock().unwrap().remove(0);
-            Ok(Arc::new(MockTransport { state }))
+            match self.queue.lock().unwrap().remove(0) {
+                MockConnectOutcome::Ok(state) => {
+                    if let Some(events) = &self.events {
+                        events.lock().unwrap().push(format!("connect:{}", state.id));
+                    }
+                    Ok(Arc::new(MockTransport { state }))
+                }
+                MockConnectOutcome::Err(msg) => {
+                    if let Some(events) = &self.events {
+                        events.lock().unwrap().push(format!("connect_err:{msg}"));
+                    }
+                    Err(TransportError::ConnectionFailed(msg))
+                }
+            }
         }
     }
 
@@ -569,12 +653,19 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn hot_swap_reattaches_all_entities_and_closes_old_session() {
-        let first = MockTransportState::new("session-1", WireFormat::Cdr);
-        let second = MockTransportState::new("session-2", WireFormat::Cdr);
+    async fn reconnect_closes_old_session_before_opening_new_and_reattaches_entities() {
+        let events = Arc::new(StdMutex::new(Vec::<String>::new()));
+        let first =
+            MockTransportState::with_events("session-1", WireFormat::Cdr, Arc::clone(&events));
+        let second =
+            MockTransportState::with_events("session-2", WireFormat::Cdr, Arc::clone(&events));
 
         let factory = Arc::new(MockFactory {
-            queue: StdMutex::new(vec![Arc::clone(&first), Arc::clone(&second)]),
+            queue: StdMutex::new(vec![
+                MockConnectOutcome::Ok(Arc::clone(&first)),
+                MockConnectOutcome::Ok(Arc::clone(&second)),
+            ]),
+            events: Some(Arc::clone(&events)),
         });
         let manager = SessionManager::with_factory(factory);
 
@@ -623,13 +714,21 @@ mod tests {
         assert_eq!(first.published.lock().unwrap().len(), 1);
         assert_eq!(second.published.lock().unwrap().len(), 0);
 
-        // Hot-swap to second transport.
+        // Reconnect to second transport (closes old transport first).
         let info2 = manager.connect(dummy_config()).await.unwrap();
         assert_eq!(info2.session_id, "session-2");
         assert!(first.closed.load(Ordering::SeqCst));
         assert_eq!(first.closed_subscribers.load(Ordering::SeqCst), 2);
         assert!(!second.closed.load(Ordering::SeqCst));
         assert_eq!(second.subscribers.lock().unwrap().len(), 2);
+        assert_eq!(
+            events.lock().unwrap().as_slice(),
+            &[
+                "connect:session-1".to_string(),
+                "close:session-1".to_string(),
+                "connect:session-2".to_string(),
+            ]
+        );
 
         // Publishes now route through second transport.
         manager
@@ -656,11 +755,140 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn reconnect_failure_closes_old_session_and_sets_error_state() {
+        let events = Arc::new(StdMutex::new(Vec::<String>::new()));
+        let first =
+            MockTransportState::with_events("session-1", WireFormat::Cdr, Arc::clone(&events));
+        let third =
+            MockTransportState::with_events("session-3", WireFormat::Cdr, Arc::clone(&events));
+
+        let factory = Arc::new(MockFactory {
+            queue: StdMutex::new(vec![
+                MockConnectOutcome::Ok(Arc::clone(&first)),
+                MockConnectOutcome::Err("unreachable endpoint".to_string()),
+                MockConnectOutcome::Ok(Arc::clone(&third)),
+            ]),
+            events: Some(Arc::clone(&events)),
+        });
+        let manager = SessionManager::with_factory(factory);
+
+        manager.connect(dummy_config()).await.unwrap();
+
+        let pub_id = manager
+            .create_publisher(sample_spec("/topic_a"))
+            .await
+            .unwrap();
+        let received = Arc::new(StdMutex::new(Vec::<RosPayload>::new()));
+        let received_cb = Arc::clone(&received);
+        let _sub_id = manager
+            .create_subscriber(
+                sample_spec("/topic_a"),
+                SubscribeOptions::default(),
+                Arc::new(move |p| received_cb.lock().unwrap().push(p)),
+            )
+            .await
+            .unwrap();
+
+        // Reconnect fails: old session must already be closed and state must be Error.
+        let err = manager.connect(dummy_config()).await.unwrap_err();
+        assert!(matches!(err, Error::Transport(_)));
+        assert!(first.closed.load(Ordering::SeqCst));
+        assert_eq!(first.closed_subscribers.load(Ordering::SeqCst), 1);
+        assert_eq!(manager.active_wire_format(), None);
+        assert!(matches!(manager.status(), ConnectionState::Error { .. }));
+        assert_eq!(
+            events.lock().unwrap().as_slice(),
+            &[
+                "connect:session-1".to_string(),
+                "close:session-1".to_string(),
+                "connect_err:unreachable endpoint".to_string(),
+            ]
+        );
+
+        // Publishing while in Error state must fail with NotConnected (no dangling old session).
+        let pub_err = manager
+            .publish(pub_id, RosPayload::Cdr(vec![1]))
+            .await
+            .unwrap_err();
+        assert!(matches!(pub_err, Error::NotConnected));
+
+        // Subsequent reconnect succeeds and re-attaches preserved entities.
+        let info3 = manager.connect(dummy_config()).await.unwrap();
+        assert_eq!(info3.session_id, "session-3");
+        assert_eq!(
+            manager.status(),
+            ConnectionState::Connected {
+                wire_format: WireFormat::Cdr,
+                session_id: "session-3".to_string(),
+            }
+        );
+        manager
+            .publish(pub_id, RosPayload::Cdr(vec![7, 8]))
+            .await
+            .unwrap();
+        assert_eq!(third.published.lock().unwrap().len(), 1);
+        third.emit("/topic_a", RosPayload::Cdr(vec![42]));
+        assert_eq!(
+            received.lock().unwrap().as_slice(),
+            &[RosPayload::Cdr(vec![42])]
+        );
+    }
+
+    #[tokio::test]
+    async fn reconnect_attach_failure_closes_both_sessions_and_sets_error_state() {
+        let first = MockTransportState::new("session-1", WireFormat::Cdr);
+        let second = MockTransportState::new("session-2", WireFormat::Cdr);
+        second.fail_create_subscriber.store(true, Ordering::SeqCst);
+        let third = MockTransportState::new("session-3", WireFormat::Cdr);
+
+        let factory = Arc::new(MockFactory::from_states(vec![
+            Arc::clone(&first),
+            Arc::clone(&second),
+            Arc::clone(&third),
+        ]));
+        let manager = SessionManager::with_factory(factory);
+
+        manager.connect(dummy_config()).await.unwrap();
+        let pub_id = manager
+            .create_publisher(sample_spec("/topic_a"))
+            .await
+            .unwrap();
+        let _sub_id = manager
+            .create_subscriber(
+                sample_spec("/topic_a"),
+                SubscribeOptions::default(),
+                Arc::new(|_| {}),
+            )
+            .await
+            .unwrap();
+
+        // Reconnect fails during entity re-attachment.
+        let err = manager.connect(dummy_config()).await.unwrap_err();
+        assert!(matches!(err, Error::Transport(_)));
+        assert!(first.closed.load(Ordering::SeqCst));
+        assert_eq!(first.closed_subscribers.load(Ordering::SeqCst), 1);
+        assert!(second.closed.load(Ordering::SeqCst));
+        assert_eq!(manager.active_wire_format(), None);
+        assert!(matches!(manager.status(), ConnectionState::Error { .. }));
+        assert!(matches!(
+            manager.publish(pub_id, RosPayload::Cdr(vec![1])).await,
+            Err(Error::NotConnected)
+        ));
+
+        // Subsequent reconnect recovers cleanly.
+        let info3 = manager.connect(dummy_config()).await.unwrap();
+        assert_eq!(info3.session_id, "session-3");
+        manager
+            .publish(pub_id, RosPayload::Cdr(vec![9]))
+            .await
+            .unwrap();
+        assert_eq!(third.published.lock().unwrap().len(), 1);
+    }
+
+    #[tokio::test]
     async fn throttled_subscriber_coalesces_burst_to_latest_value() {
         let first = MockTransportState::new("session-throttle", WireFormat::Cdr);
-        let factory = Arc::new(MockFactory {
-            queue: StdMutex::new(vec![Arc::clone(&first)]),
-        });
+        let factory = Arc::new(MockFactory::from_states(vec![Arc::clone(&first)]));
         let manager = SessionManager::with_factory(factory);
         manager.connect(dummy_config()).await.unwrap();
 
