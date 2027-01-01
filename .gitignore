@@ -1,7 +1,7 @@
 # Rust / Cargo
 /target/
 **/target/
-Cargo.lock
+examples/**/Cargo.lock
 **/*.rs.bk
 
 # Node / pnpm / Vite / TypeScript
