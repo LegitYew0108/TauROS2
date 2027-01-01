@@ -1,6 +1,6 @@
 [package]
 name = "tauri-plugin-tauros2"
-version = "0.1.0"
+version = "0.1.1"
 authors = [ "LegitYew0108" ]
 description = "Multi-transport ROS 2 communication plugin for Tauri v2"
 license = "MIT"
