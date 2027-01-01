@@ -21,7 +21,7 @@ TauROS2 は、Tauri v2 を活用して、マルチプラットフォームで動
 > [!WARNING]
 > **開発版に関する注意**
 >
-> TauROS2 は現在 **開発版（v0.1.0 / 未完成）** です。現時点で実装されているのは Phase 1 の Pub/Sub MVP を中心とした一部機能のみであり、Service・Action・Parameter・TF2・`RIHS01` 型ハッシュ自動算出・WebSocket トランスポートなどは未実装です。今後の開発で API や内部仕様に破壊的変更が入る可能性があります。本番用途での利用にはまだ適していません。
+> TauROS2 は現在 **開発版（v0.1.x / 未完成）** です。現時点で実装されているのは Phase 1 の Pub/Sub MVP を中心とした一部機能のみであり、Service・Action・Parameter・TF2・`RIHS01` 型ハッシュ自動算出・WebSocket トランスポートなどは未実装です。今後の開発で API や内部仕様に破壊的変更が入る可能性があります。本番用途での利用にはまだ適していません。
 
 ---
 
@@ -221,7 +221,7 @@ pnpm build
 | `rmw_zenoh_cpp` 互換（ROS 2 Iron / Jazzy 以降） | ✅ | `distro: 'jazzy_plus'` で動作（※ `typeHash` の手動指定が必要） |
 | `zenoh-bridge-ros2dds` 互換 | ✅ | 任意 `scope` プレフィックス対応 |
 | WebSocket（`rosbridge_suite` v2） | ❌ | JSON コーデック・設定型のみ実装済み（トランスポート本体は未実装） |
-| トランスポート無停止切替・エンティティ自動再アタッチ | ✅ | 再接続・切替時に全 Pub/Sub を自動再登録 |
+| トランスポート切替・エンティティ自動再アタッチ | ✅ | 再接続・切替時に全 Pub/Sub を自動再登録（break-before-make） |
 | バイナリ IPC（`InvokeBody::Raw` / `Channel<Response>`） | ✅ | JSON / Base64 変換を介さずバイナリ送受信 |
 | Rust 側からの直接セッション拡張 (`app.tauros2().session()`) | ✅ | フロントエンドと同一の `SessionManager` を共有可能 |
 | モバイルプラットフォーム（Android / iOS） | ❌ | スケルトン実装のみ・未検証 |
@@ -263,7 +263,7 @@ TauROS2/
 │   ├── commands.rs               # フロントエンドから呼ばれる Tauri IPC コマンド
 │   ├── config.rs                 # TransportConfig / QosProfile / TopicSpec / ConnectionState
 │   ├── payload.rs                # WireFormat / RosPayload とバイナリ IPC フレーミング
-│   ├── session.rs                # SessionManager / EntityRegistry（無停止切替・レート制御）
+│   ├── session.rs                # SessionManager / EntityRegistry（再接続切替・レート制御）
 │   ├── models.rs                 # IPC リクエスト・レスポンス型
 │   ├── error.rs                  # プラグイン共通 Error / Result 型
 │   └── transport/
@@ -296,7 +296,7 @@ TauROS2 は「**型定義・シリアライズはフロントエンド（TypeScr
 - **マルチトランスポート**: `RosTransport` トレイトにより `rmw_zenoh_cpp` 互換・`zenoh-bridge-ros2dds` 互換などを統一的に扱います。
 
 > [!NOTE]
-> データフロー図、バイナリ IPC フレーム仕様、`rmw_zenoh_cpp` Liveliness / Attachment 仕様、ホットスワップ手順、Rust 側拡張例などの詳しい解説は **[docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)** を参照してください。
+> データフロー図、バイナリ IPC フレーム仕様、`rmw_zenoh_cpp` Liveliness / Attachment 仕様、再接続・トランスポート切替手順、Rust 側拡張例などの詳しい解説は **[docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)** を参照してください。
 
 ---
 

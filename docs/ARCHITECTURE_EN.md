@@ -13,7 +13,7 @@ This document describes the design philosophy, data flow, and internal mechanism
 TauROS2 separates responsibilities cleanly between the frontend (TypeScript / WebView) and the backend (Rust / Tauri plugin):
 
 - **Frontend (`guest-js/`)**: Handles message schema definitions, compile-time TypeScript type inference, XCDR1 / JSON serialization and deserialization, and binary IPC frame packing/unpacking.
-- **Backend (`src/`)**: Handles transport connection lifecycle, publisher/subscriber entity registration, automatic re-attachment on reconnect or transport hot-swap, subscription rate control (backpressure), and ROS 2 wire-protocol transport I/O.
+- **Backend (`src/`)**: Handles transport connection lifecycle, publisher/subscriber entity registration, automatic re-attachment on reconnect or transport switch, subscription rate control (backpressure), and ROS 2 wire-protocol transport I/O.
 
 This architecture means **adding custom messages requires no external code generation or Rust recompilation**, while **network I/O and high-frequency message coalescing run natively in Rust with minimal overhead**.
 
@@ -168,16 +168,17 @@ sequenceDiagram
 
 State transitions are broadcast over a `tokio::sync::watch` channel (`subscribe_status()`).
 
-### Zero-Downtime Transport Hot-Swap
+### Transport Reconnect & Switching (Break-Before-Make)
 
-When `SessionManager::connect(config)` is called, it acquires `lifecycle_lock` and performs the cutover in five steps:
+When `SessionManager::connect(config)` is called, it acquires `lifecycle_lock` and performs the reconnect/switch in five break-before-make steps:
 
-1. Opens the new `RosTransport` session via `TransportFactory::connect(&config)`.
-2. Snapshots all registered publisher/subscriber specs (`TopicSpec`) and delivery callbacks (`MessageSink`) from `EntityRegistry` without holding locks across `.await` points.
-3. Re-attaches every registered publisher and subscriber on the new transport.
-   - If any attachment fails, all newly created handles and the new transport are closed and the state rolls back cleanly.
-4. Atomically swaps the active entity handles and `active_transport`.
-5. Cleanly closes the previous subscriber handles and old transport after cutover completes.
+1. Detaches any active `active_transport` and attached publisher/subscriber handles from the registry, updates the state to `Connecting`, and cleanly closes the previous subscribers and transport (preserving entity specs in `EntityRegistry`).
+2. Opens the new `RosTransport` session via `TransportFactory::connect(&config)`.
+   - If opening fails, transitions to `ConnectionState::Error` and returns the error (with no dangling old session).
+3. Snapshots all registered publisher/subscriber specs (`TopicSpec`) and delivery callbacks (`MessageSink`) from `EntityRegistry` without holding locks across `.await` points.
+4. Re-attaches every registered publisher and subscriber on the new transport.
+   - If any attachment fails, closes all newly created handles and the new transport, transitions to `ConnectionState::Error`, and returns the error.
+5. Installs the newly attached entity handles and `active_transport`, then transitions to `Connected`.
 
 As a result, **switching target robots or changing transports (`rmw_zenoh` <-> `zenoh_bridge_ros2dds`) does not require recreating publishers or subscribers on the frontend**. Entities can also be declared while disconnected and will automatically attach once `connect()` is called.
 
@@ -196,7 +197,7 @@ Forwarding high-frequency topics (e.g., >100 Hz IMU or robot state) directly to 
 ### Trait Abstraction & Testability (`transport/mod.rs`)
 
 - Every transport backend implements `RosTransport`, `RawPublisher`, and `RawSubscriber` (along with future `RawServiceClient` / `RawServiceServer` traits).
-- Transport creation is abstracted behind `TransportFactory` (`DefaultTransportFactory` in production). Unit tests inject mock factories via `SessionManager::with_factory()` to verify hot-swap and throttling without needing a live network.
+- Transport creation is abstracted behind `TransportFactory` (`DefaultTransportFactory` in production). Unit tests inject mock factories via `SessionManager::with_factory()` to verify reconnect/switching and throttling without needing a live network.
 - Disabling the default `zenoh` Cargo feature strips Zenoh dependencies, allowing lightweight builds when future transports (such as the `websocket` feature) are used standalone.
 
 ### `rmw_zenoh_cpp` Compatible Transport (`transport/rmw_zenoh.rs`)
@@ -264,7 +265,7 @@ let _sub_id = session
     .await?;
 ```
 
-Because Rust-created entities live in the same `EntityRegistry`, calling `client.connect(...)` from the frontend to reconnect or hot-swap transports automatically re-attaches Rust-side publishers and subscribers as well.
+Because Rust-created entities live in the same `EntityRegistry`, calling `client.connect(...)` from the frontend to reconnect or switch transports automatically re-attaches Rust-side publishers and subscribers as well.
 
 ---
 

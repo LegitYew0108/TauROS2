@@ -21,7 +21,7 @@ A multi-transport ROS 2 communication library for building cross-platform ROS 2 
 > [!WARNING]
 > **Development Version Notice**
 >
-> TauROS2 is currently in an **early development stage (v0.1.0 / incomplete)**. Only Phase 1 Pub/Sub MVP features are implemented so far; Services, Actions, Parameters, TF2, automatic `RIHS01` type hash calculation, and the WebSocket transport are not yet implemented. Breaking changes to APIs and internal structures may occur in future releases. It is not yet recommended for production use.
+> TauROS2 is currently in an **early development stage (v0.1.x / incomplete)**. Only Phase 1 Pub/Sub MVP features are implemented so far; Services, Actions, Parameters, TF2, automatic `RIHS01` type hash calculation, and the WebSocket transport are not yet implemented. Breaking changes to APIs and internal structures may occur in future releases. It is not yet recommended for production use.
 
 ---
 
@@ -221,7 +221,7 @@ Current implementation status for ROS 2 features and core infrastructure (✅: I
 | `rmw_zenoh_cpp` compatible (ROS 2 Iron / Jazzy+) | ✅ | Supported via `distro: 'jazzy_plus'` (requires manual `typeHash`) |
 | `zenoh-bridge-ros2dds` compatible | ✅ | Supports optional `scope` prefix |
 | WebSocket (`rosbridge_suite` v2) | ❌ | JSON codec & config type prepared (transport implementation pending) |
-| Zero-downtime transport hot-swap & auto re-attachment | ✅ | Automatically re-attaches all Pub/Sub entities on reconnect/switch |
+| Transport switching & auto re-attachment | ✅ | Automatically re-attaches all Pub/Sub entities on reconnect/switch (break-before-make) |
 | Binary IPC (`InvokeBody::Raw` / `Channel<Response>`) | ✅ | Transfers raw payloads without JSON / Base64 overhead |
 | Rust-side session extension (`app.tauros2().session()`) | ✅ | Shares the same `SessionManager` with the frontend |
 | Mobile platforms (Android / iOS) | ❌ | Skeleton implementation only; not yet verified |
@@ -263,7 +263,7 @@ TauROS2/
 │   ├── commands.rs               # Tauri IPC commands invoked by the frontend
 │   ├── config.rs                 # TransportConfig / QosProfile / TopicSpec / ConnectionState
 │   ├── payload.rs                # WireFormat / RosPayload & binary IPC framing
-│   ├── session.rs                # SessionManager / EntityRegistry (hot-swap & rate control)
+│   ├── session.rs                # SessionManager / EntityRegistry (reconnect & rate control)
 │   ├── models.rs                 # IPC request/response models
 │   ├── error.rs                  # Shared plugin Error / Result types
 │   └── transport/
@@ -292,11 +292,11 @@ TauROS2 splits responsibilities cleanly: **message schemas and serialization liv
 
 - **Schema DSL & Codecs**: Define standard and custom ROS 2 messages purely in TypeScript and serialize to XCDR1 / JSON.
 - **Binary IPC**: Transfers payloads over Tauri v2 raw binary IPC (`InvokeBody::Raw` / `Channel`) without JSON or Base64 overhead.
-- **`SessionManager`**: Tracks all Pub/Sub handles in `EntityRegistry` for automatic re-attachment on reconnect/hot-swap and `throttle_ms` / `latest_only` rate control.
+- **`SessionManager`**: Tracks all Pub/Sub handles in `EntityRegistry` for automatic re-attachment on reconnect/transport switch and `throttle_ms` / `latest_only` rate control.
 - **Multi-Transport**: Unifies `rmw_zenoh_cpp`, `zenoh-bridge-ros2dds`, and future backends behind the `RosTransport` trait.
 
 > [!NOTE]
-> For data-flow diagrams, binary IPC frame layouts, `rmw_zenoh_cpp` liveliness & attachment details, hot-swap mechanics, and Rust-side extension examples, see **[docs/ARCHITECTURE_EN.md](./docs/ARCHITECTURE_EN.md)**.
+> For data-flow diagrams, binary IPC frame layouts, `rmw_zenoh_cpp` liveliness & attachment details, reconnect & transport-switch mechanics, and Rust-side extension examples, see **[docs/ARCHITECTURE_EN.md](./docs/ARCHITECTURE_EN.md)**.
 
 ---
 
