@@ -399,7 +399,7 @@
       <button class="primary" onclick={handleConnect} disabled={connecting}>
         {connecting ? 'Connecting…' : isConnected ? 'Reconnect' : 'Connect'}
       </button>
-      <button onclick={handleDisconnect} disabled={!isConnected || connecting}>Disconnect</button>
+      <button onclick={handleDisconnect} disabled={connecting}>Disconnect</button>
       <span class="hint">
         Tip: Leave <strong>peer</strong> + empty endpoint to test live Zenoh CDR Pub/Sub locally without an external router.
       </span>

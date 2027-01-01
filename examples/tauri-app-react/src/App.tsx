@@ -528,7 +528,7 @@ export default function App() {
           <button
             type="button"
             onClick={() => void handleDisconnect()}
-            disabled={!isConnected || connecting}
+            disabled={connecting}
           >
             Disconnect
           </button>
