@@ -197,6 +197,7 @@ export default function App() {
   }
 
   async function handleConnect() {
+    stopAutoPublish()
     setConnectionError('')
     setConnecting(true)
     try {
@@ -522,12 +523,12 @@ export default function App() {
             onClick={() => void handleConnect()}
             disabled={connecting}
           >
-            {connecting ? 'Connecting…' : isConnected ? 'Reconnect / Hot-Swap' : 'Connect'}
+            {connecting ? 'Connecting…' : isConnected ? 'Reconnect' : 'Connect'}
           </button>
           <button
             type="button"
             onClick={() => void handleDisconnect()}
-            disabled={!isConnected}
+            disabled={connecting}
           >
             Disconnect
           </button>
@@ -674,7 +675,11 @@ export default function App() {
             >
               Publish Once
             </button>
-            <button type="button" onClick={toggleAutoPublish} disabled={!isConnected}>
+            <button
+              type="button"
+              onClick={toggleAutoPublish}
+              disabled={!isConnected && !autoPublish}
+            >
               {autoPublish ? 'Stop 1 Hz Auto-Publish' : 'Start 1 Hz Auto-Publish'}
             </button>
           </div>

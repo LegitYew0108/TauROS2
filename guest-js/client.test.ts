@@ -82,6 +82,50 @@ describe('Tauros2Client binary IPC', () => {
     })
   })
 
+  it('clears cached sessionId when reconnect fails or status reports error', async () => {
+    const client = createClient()
+
+    vi.mocked(invoke).mockResolvedValueOnce({
+      wireFormat: 'cdr',
+      sessionId: 'session-1',
+    })
+    await client.connect({
+      kind: 'rmw_zenoh',
+      mode: 'peer',
+      domainId: 0,
+      distro: 'humble',
+    })
+    expect(client.sessionId).toBe('session-1')
+
+    vi.mocked(invoke).mockRejectedValueOnce(new Error('connection failed'))
+    await expect(
+      client.connect({
+        kind: 'rmw_zenoh',
+        mode: 'client',
+        endpoints: ['tcp/127.0.0.1:7447'],
+      }),
+    ).rejects.toThrow('connection failed')
+    expect(client.sessionId).toBeNull()
+
+    vi.mocked(invoke).mockResolvedValueOnce({
+      wireFormat: 'cdr',
+      sessionId: 'session-2',
+    })
+    await client.connect({
+      kind: 'rmw_zenoh',
+      mode: 'peer',
+    })
+    expect(client.sessionId).toBe('session-2')
+
+    vi.mocked(invoke).mockResolvedValueOnce({
+      state: 'error',
+      message: 'connection lost',
+    })
+    const state = await client.status()
+    expect(state).toEqual({ state: 'error', message: 'connection lost' })
+    expect(client.sessionId).toBeNull()
+  })
+
   it('roundtrips low-level frame helpers', () => {
     const payload = new Uint8Array([1, 2, 3, 4])
     const pubFrame = encodePublishFrame(12345, 'cdr', payload)

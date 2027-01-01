@@ -120,6 +120,7 @@
   }
 
   async function handleConnect() {
+    stopAutoPublish()
     connectionError = ''
     connecting = true
     try {
@@ -396,9 +397,9 @@
 
     <div class="actions">
       <button class="primary" onclick={handleConnect} disabled={connecting}>
-        {connecting ? 'Connecting…' : isConnected ? 'Reconnect / Hot-Swap' : 'Connect'}
+        {connecting ? 'Connecting…' : isConnected ? 'Reconnect' : 'Connect'}
       </button>
-      <button onclick={handleDisconnect} disabled={!isConnected}>Disconnect</button>
+      <button onclick={handleDisconnect} disabled={connecting}>Disconnect</button>
       <span class="hint">
         Tip: Leave <strong>peer</strong> + empty endpoint to test live Zenoh CDR Pub/Sub locally without an external router.
       </span>
@@ -491,7 +492,7 @@
         <button class="primary" onclick={handlePublishOnce} disabled={!isConnected}>
           Publish Once
         </button>
-        <button onclick={toggleAutoPublish} disabled={!isConnected}>
+        <button onclick={toggleAutoPublish} disabled={!isConnected && !autoPublish}>
           {autoPublish ? 'Stop 1 Hz Auto-Publish' : 'Start 1 Hz Auto-Publish'}
         </button>
       </div>
