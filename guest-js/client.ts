@@ -150,10 +150,15 @@ export class Tauros2Client {
   }
 
   async connect(config: TransportConfig): Promise<ConnectResponse> {
-    const res = await invoke<ConnectResponse>('plugin:tauros2|connect', { config })
-    this._wireFormat = res.wireFormat
-    this._sessionId = res.sessionId
-    return res
+    try {
+      const res = await invoke<ConnectResponse>('plugin:tauros2|connect', { config })
+      this._wireFormat = res.wireFormat
+      this._sessionId = res.sessionId
+      return res
+    } catch (err) {
+      this._sessionId = null
+      throw err
+    }
   }
 
   async disconnect(): Promise<void> {
@@ -166,7 +171,7 @@ export class Tauros2Client {
     if (state.state === 'connected') {
       this._wireFormat = state.wireFormat
       this._sessionId = state.sessionId
-    } else if (state.state === 'disconnected') {
+    } else if (state.state === 'disconnected' || state.state === 'error') {
       this._sessionId = null
     }
     return state
