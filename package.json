@@ -1,6 +1,6 @@
 {
   "name": "tauri-plugin-tauros2-api",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "author": "LegitYew0108",
   "license": "MIT",
   "description": "TypeScript frontend SDK for TauROS2 (Tauri v2 multi-transport ROS 2 plugin)",

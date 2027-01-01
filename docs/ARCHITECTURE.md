@@ -168,16 +168,17 @@ sequenceDiagram
 
 状態変化は `tokio::sync::watch` チャネル（`subscribe_status()`）で監視できます。
 
-### 無停止トランスポート切替（ホットスワップ）の仕組み
+### トランスポート再接続・切替（break-before-make）の仕組み
 
-`SessionManager::connect(config)` が呼ばれると、`lifecycle_lock` で排他制御しつつ以下の順序で切替を行います。
+`SessionManager::connect(config)` が呼ばれると、`lifecycle_lock` で排他制御しつつ以下の順序（break-before-make）で再接続・切替を行います。
 
-1. `TransportFactory::connect(&config)` で新しい `RosTransport` セッションを開く。
-2. `EntityRegistry` に保存されているすべての Publisher / Subscriber の仕様（`TopicSpec`）と配信先（`MessageSink`）をスナップショット取得する（`await` を跨いでロックを持たない設計）。
-3. 新しいトランスポート上で全 Publisher / Subscriber を再アタッチする。
-   - 途中で失敗した場合は、作成途中の新ハンドルと新トランスポートをすべて閉じて元の状態へロールバックする。
-4. 全エンティティの再アタッチが完了したら、レジストリ内のハンドルと `active_transport` をアトミックに入れ替える。
-5. 切替完了後に、旧 Subscriber と旧トランスポートをクリーンにクローズする。
+1. 既存の `active_transport` およびアタッチ済みの Publisher / Subscriber ハンドルをレジストリから切り離し、状態を `Connecting` へ更新した上で旧 Subscriber と旧トランスポートをクリーンにクローズする（エンティティ定義は `EntityRegistry` に保持）。
+2. `TransportFactory::connect(&config)` で新しい `RosTransport` セッションを開く。
+   - 失敗した場合は `ConnectionState::Error` へ遷移してエラーを返す（旧セッションは残存しない）。
+3. `EntityRegistry` に保存されているすべての Publisher / Subscriber の仕様（`TopicSpec`）と配信先（`MessageSink`）をスナップショット取得する（`await` を跨いでロックを持たない設計）。
+4. 新しいトランスポート上で全 Publisher / Subscriber を再アタッチする。
+   - 途中で失敗した場合は、作成途中の新ハンドルと新トランスポートをすべて閉じ、`ConnectionState::Error` へ遷移してエラーを返す。
+5. 全エンティティの再アタッチが完了したら、レジストリ内のハンドルと `active_transport` を設定し、`Connected` 状態へ遷移する。
 
 これにより、**接続先ロボットの変更やトランスポート方式（`rmw_zenoh` ↔ `zenoh_bridge_ros2dds`）の切替を行っても、フロントエンド側で Publisher / Subscriber を作り直す必要がありません**。また、未接続状態で先に Publisher / Subscriber を作成しておき、後から `connect()` しても自動的にアタッチされます。
 
@@ -196,7 +197,7 @@ sequenceDiagram
 ### トレイト抽象とテスト容易性 (`transport/mod.rs`)
 
 - すべてのトランスポートは `RosTransport`、`RawPublisher`、`RawSubscriber`（および将来用の `RawServiceClient` / `RawServiceServer`）トレイトを実装します。
-- セッション生成は `TransportFactory` トレイト経由で行われ、通常は `DefaultTransportFactory` を使用します。テスト時は `SessionManager::with_factory()` にモックファクトリを注入することで、ネットワークなしでホットスワップや間引き動作を単体テストできます。
+- セッション生成は `TransportFactory` トレイト経由で行われ、通常は `DefaultTransportFactory` を使用します。テスト時は `SessionManager::with_factory()` にモックファクトリを注入することで、ネットワークなしで再接続切替や間引き動作を単体テストできます。
 - Cargo feature `zenoh`（既定で有効）を無効化すると Zenoh 依存を外した構成も可能で、将来的な `websocket` feature のみの軽量ビルドにも対応できる構造になっています。
 
 ### `rmw_zenoh_cpp` 互換トランスポート (`transport/rmw_zenoh.rs`)
