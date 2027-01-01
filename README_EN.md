@@ -5,6 +5,12 @@
 <h1 align="center">TauROS2</h1>
 
 <p align="center">
+  <a href="https://crates.io/crates/tauri-plugin-tauros2"><img src="https://img.shields.io/crates/v/tauri-plugin-tauros2.svg" alt="crates.io" /></a>
+  <a href="https://www.npmjs.com/package/tauri-plugin-tauros2-api"><img src="https://img.shields.io/npm/v/tauri-plugin-tauros2-api.svg" alt="npm" /></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT License" /></a>
+</p>
+
+<p align="center">
   <a href="./README.md">日本語</a> | <strong>English</strong>
 </p>
 
@@ -32,37 +38,33 @@ TauROS2 aims to provide a **lightweight, cross-platform foundation for efficient
 
 ---
 
-## Getting Started (How to Build & Use)
+## Getting Started (Setup & Usage)
 
-TauROS2 has **not yet been published** to crates.io or npm. For now, clone the Git repository locally and reference it via local paths.
+TauROS2 is published on both **crates.io** (Rust plugin: [`tauri-plugin-tauros2`](https://crates.io/crates/tauri-plugin-tauros2)) and **npm** (TypeScript SDK: [`tauri-plugin-tauros2-api`](https://www.npmjs.com/package/tauri-plugin-tauros2-api)). Install both packages in your Tauri v2 project (matching versions are recommended).
 
 ### Prerequisites
 
 - **Rust**: `1.92` or newer (Rust Edition 2024)
-- **Node.js / pnpm**: Environment with `pnpm` installed
+- **Node.js / Package Manager**: `pnpm` (or `npm` / `yarn`, etc.)
 - **Tauri v2 build prerequisites**: Platform-specific system dependencies (see [Tauri Prerequisites](https://v2.tauri.app/start/prerequisites/))
 
-### 1. Clone the Repository and Build the SDK
+### 1. Integrate into Your Tauri v2 App
+
+Add TauROS2 to an existing Tauri v2 project (or a new one created via `pnpm create tauri-app`).
+
+#### (1) Add the Rust plugin (`src-tauri`)
 
 ```bash
-git clone https://github.com/LegitYew0108/TauROS2.git
-cd TauROS2
-
-# Build the TypeScript frontend SDK (outputs to dist-js/)
-pnpm install
-pnpm build
+cd src-tauri
+cargo add tauri-plugin-tauros2
 ```
 
-### 2. Integrate into Your Tauri v2 App
-
-Reference your local cloned `TauROS2` directory from an existing Tauri v2 project (or a new one created via `pnpm create tauri-app`).
-
-#### (1) Add the Rust plugin (`src-tauri/Cargo.toml`)
+Or add it directly to `src-tauri/Cargo.toml`:
 
 ```toml
 [dependencies]
 tauri = { version = "2", features = [] }
-tauri-plugin-tauros2 = { path = "/path/to/TauROS2" }
+tauri-plugin-tauros2 = "0.1"
 ```
 
 #### (2) Register the plugin (`src-tauri/src/lib.rs`)
@@ -92,21 +94,14 @@ pub fn run() {
 }
 ```
 
-#### (4) Add the frontend SDK (`package.json`)
+#### (4) Add the frontend SDK
 
-```json
-{
-  "dependencies": {
-    "@tauri-apps/api": "^2.0.0",
-    "tauri-plugin-tauros2-api": "file:/path/to/TauROS2"
-  }
-}
-```
-
-Then install dependencies in your app directory:
+Install the TypeScript SDK in your app root directory:
 
 ```bash
-pnpm install
+pnpm add tauri-plugin-tauros2-api
+# Or with npm:
+# npm install tauri-plugin-tauros2-api
 ```
 
 #### (5) Frontend Usage Example (TypeScript)
@@ -161,12 +156,14 @@ await sub.destroy()
 await client.disconnect()
 ```
 
-### 3. Run the Bundled Example Apps
+### 2. Run the Bundled Example Apps
 
 This repository includes both a **React** example ([`examples/tauri-app-react`](./examples/tauri-app-react/README.md)) and a **Svelte** example ([`examples/tauri-app-svelte`](./examples/tauri-app-svelte/README.md)).
 
 ```bash
-# 1. Build the SDK at the repository root
+# 1. Clone the repository and build the SDK at the root
+git clone https://github.com/LegitYew0108/TauROS2.git
+cd TauROS2
 pnpm install
 pnpm build
 
@@ -179,14 +176,16 @@ pnpm tauri dev
 - **Standalone loopback test (no ROS 2 required)**: Select `rmw_zenoh_cpp` or `zenoh-bridge-ros2dds`, set Zenoh Mode to `peer` (leave Endpoints empty), click Connect, and Subscribe / Publish on the same topic.
 - **Connecting to live ROS 2**: Start `ros2 run rmw_zenoh_cpp rmw_zenohd` or `zenoh-bridge-ros2dds` on the ROS 2 side, set Mode to `client`, specify `tcp/127.0.0.1:7447` (or the target host IP) in Endpoints, and click Connect.
 
-### 4. Development & Test Commands
+### 3. Development & Test Commands (For Contributors)
 
 ```bash
-# Rust tests & lints
-cargo test --all-features
+# Rust format, lint & tests
+cargo fmt --all -- --check
 cargo clippy --all-targets --all-features -- -D warnings
+cargo test --all-features
 
-# TypeScript SDK typecheck, unit tests & build
+# TypeScript SDK lint/format, typecheck, unit tests & build
+pnpm check
 pnpm typecheck
 pnpm test
 pnpm build
@@ -235,6 +234,7 @@ Current implementation status for ROS 2 features and core infrastructure (✅: I
 
 ```text
 TauROS2/
+├── .github/workflows/            # GitHub Actions CI (TS / Rust) & Release CD
 ├── README.md                     # Japanese README
 ├── README_EN.md                  # English README (this file)
 ├── assets/
@@ -247,6 +247,7 @@ TauROS2/
 ├── Cargo.toml                    # Rust plugin (tauri-plugin-tauros2) manifest & features
 ├── build.rs                      # Build script generating Tauri permission schemas
 ├── package.json                  # TypeScript SDK (tauri-plugin-tauros2-api) manifest
+├── biome.json                    # Biome (JS/TS lint & format) config
 ├── rollup.config.js              # SDK bundler config (outputs ESM / CJS / .d.ts)
 ├── tsconfig.json                 # TypeScript build config
 ├── tsconfig.test.json            # TypeScript typecheck config for tests
